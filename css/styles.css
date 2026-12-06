@@ -145,6 +145,28 @@ body {
 
 .button:hover { background: var(--raised); }
 
+.load-error { margin-bottom: 16px; }
+
+.load-error[hidden], .stale[hidden] { display: none; }
+
+.stale {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.link-button {
+  margin-left: 6px;
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .lead-list {
   margin: 0;
   padding: 0;

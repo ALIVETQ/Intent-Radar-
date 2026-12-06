@@ -27,7 +27,14 @@
     <main class="main">
       <p class="count"><span id="lead-count" class="num">–</span> leads · <span id="event-count" class="num">–</span> events</p>
       <p id="status" class="status" role="status"></p>
-      <button id="retry" class="button" type="button" hidden>Retry</button>
+      <div id="load-error" class="load-error" role="alert" hidden>
+        <p id="load-error-text" class="status"></p>
+        <button class="button" type="button" data-retry>Retry</button>
+      </div>
+      <p id="stale" class="stale" role="status" hidden>
+        <span id="stale-text"></span>
+        <button class="link-button" type="button" data-retry>Retry</button>
+      </p>
       <ol id="lead-list" class="lead-list"></ol>
     </main>
 

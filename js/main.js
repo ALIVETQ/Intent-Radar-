@@ -1,7 +1,9 @@
 import { getLeads, getEvents, setStage, addEvent } from "./db.js";
-import { scoreLead } from "./scoring.js";
-import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer } from "./ui.js";
+import { scoreLead, messageContributions } from "./scoring.js";
+import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
 import { createDrawer } from "./drawer.js";
+import { createPanel } from "./panel.js";
+import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
 const LIVE_TICK_MS = 1000;
@@ -23,7 +25,8 @@ const stateBox = document.getElementById("board-state");
 const stateText = document.getElementById("board-state-text");
 const stateRetry = document.getElementById("board-state-retry");
 
-const renderBoard = createBoard(rowsEl);
+const board = createBoard(rowsEl);
+const toasts = document.getElementById("toasts");
 const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function show(node, visible) {
@@ -50,8 +53,11 @@ let rawEvents = [];
 let eventsByPhone = new Map();
 let returnFocus = null;
 const pendingStages = new Map();
+const localLeads = new Map();
+const localEvents = new Map();
 
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
+const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
 
 function rebuild(now) {
   eventsByPhone = new Map();
@@ -116,7 +122,8 @@ function render(now = new Date()) {
   }
   renderPipeline(pipelineBar, counts);
 
-  renderBoard(items, filter, now);
+  board.render(items, filter, now);
+  panel.syncLeads(items.map(i => i.lead));
   show(skeletonEl, false);
 
   const shown = filter === "All" ? items.length : counts[filter];
@@ -157,6 +164,7 @@ function openLead(key, from) {
   returnFocus = from || rowFor(key);
   app.inert = true;
   setClass(document.body, "has-drawer", true);
+  panel.selectLead(key);
   drawer.open(key, item, eventsByPhone.get(key) || [], new Date());
 }
 
@@ -244,10 +252,12 @@ async function load() {
   clearTimeout(pollTimer);
   try {
     const [leads, events] = await Promise.all([getLeads(), getEvents()]);
-    if (id !== latestLoad) return;
+    if (id !== latestLoad) { schedulePoll(); return; }
     const now = new Date();
-    rawLeads = leads;
-    rawEvents = events;
+    for (const lead of leads) localLeads.delete(lead.phone);
+    for (const event of events) localEvents.delete(event.id);
+    rawLeads = [...leads, ...localLeads.values()];
+    rawEvents = [...events, ...localEvents.values()];
     rebuild(now);
     const first = !lastGoodAt;
     lastGoodAt = now;
@@ -257,7 +267,7 @@ async function load() {
     renderLive();
     if (first && hashKey()) openLead(hashKey());
   } catch (err) {
-    if (id !== latestLoad) return;
+    if (id !== latestLoad) { schedulePoll(); return; }
     showFailure(err);
   }
   schedulePoll();
@@ -268,6 +278,81 @@ document.addEventListener("click", e => {
   if (filterButton) setFilter(filterButton.dataset.filter);
   if (e.target.closest("[data-retry]")) load();
 });
+
+function snapshot(key) {
+  const item = findItem(key);
+  return item ? { score: item.result.score, bucket: item.result.bucket } : null;
+}
+
+function readable(err, what) {
+  if (err instanceof TypeError) return `Could not reach the database (${err.message}). The ${what} was not saved.`;
+  return `Could not save the ${what}. ${err.message}.`;
+}
+
+function mergeLocal({ lead, event }) {
+  if (lead && !rawLeads.some(l => l.phone === lead.phone)) {
+    const row = { ...lead, created_at: new Date().toISOString() };
+    localLeads.set(lead.phone, row);
+    rawLeads = [...rawLeads, row];
+  }
+  if (event && !rawEvents.some(e => e.id === event.id)) {
+    localEvents.set(event.id, event);
+    rawEvents = [...rawEvents, event];
+  }
+  rebuild(new Date());
+  render();
+}
+
+function celebrate(key, before) {
+  const item = findItem(key);
+  if (!item) return;
+  const after = { score: item.result.score, bucket: item.result.bucket };
+  board.signal(key, before, after);
+  showToast(toasts, {
+    name: item.lead.name || key,
+    bucket: after.bucket,
+    before,
+    after,
+    onOpen: () => openLead(key),
+  });
+}
+
+async function writeSignal(key, what, write) {
+  const before = snapshot(key);
+  latestLoad += 1;
+  let result;
+  try {
+    result = await write();
+  } catch (err) {
+    load();
+    return { error: readable(err, what) };
+  }
+  if (result.event) mergeLocal(result);
+  else await load();
+  celebrate(key, before);
+  return result;
+}
+
+function handleMessage({ phone, name, isNew, source, text }) {
+  return writeSignal(phone, source === "call" ? "call note" : "message", async () => {
+    const result = await sendMessage({
+      phone, name, source, text, isNew,
+      owner: isNew ? nextOwner(rawLeads) : undefined,
+      universities: [...new Set(rawLeads.map(l => l.university).filter(Boolean))],
+    });
+    const scoring = {};
+    for (const part of messageContributions(result.fields || {})) {
+      for (const key of part.fields) scoring[key] = part.points < 0 ? "negative" : "positive";
+    }
+    return { ...result, scoring };
+  });
+}
+
+function handleWeb({ phone, name, isNew, type }) {
+  return writeSignal(phone, "web event", () => sendWebEvent({
+    phone, name, type, isNew, owner: isNew ? nextOwner(rawLeads) : undefined,
+  }));
+}
 
 rowsEl.addEventListener("click", e => {
   const row = e.target.closest(".row");

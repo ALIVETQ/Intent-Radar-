@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#121514">
   <title>Intent Radar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -85,6 +85,70 @@
       </section>
     </main>
   </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <section id="console" class="console" aria-label="Simulate a signal">
+    <button id="console-toggle" class="console-strip" type="button" aria-expanded="false" aria-controls="console-body">
+      <span class="label">Simulate a signal</span>
+      <span class="console-hint label" aria-hidden="true">Press S</span>
+      <svg class="console-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+    </button>
+
+    <form id="console-body" class="console-body" novalidate inert>
+      <div class="console-col">
+        <label class="label" for="c-lead">Lead</label>
+        <select id="c-lead" class="field"></select>
+        <div id="c-new" class="console-new" hidden>
+          <label class="label" for="c-name">Name</label>
+          <input id="c-name" class="field" type="text" autocomplete="off" placeholder="Asha Verma">
+          <p id="c-name-error" class="field-error" hidden></p>
+          <label class="label" for="c-phone">Phone</label>
+          <input id="c-phone" class="field num" type="tel" autocomplete="off" placeholder="+919812345678">
+          <p id="c-phone-error" class="field-error" hidden></p>
+        </div>
+      </div>
+
+      <div class="console-col console-compose">
+        <div class="segments" role="radiogroup" aria-label="Source">
+          <button class="segment-option" type="button" role="radio" data-source="whatsapp" aria-checked="true">WhatsApp</button>
+          <button class="segment-option" type="button" role="radio" data-source="call" aria-checked="false">Call note</button>
+          <button class="segment-option" type="button" role="radio" data-source="web" aria-checked="false">Web</button>
+        </div>
+
+        <div id="c-message" class="console-message">
+          <label class="visually-hidden" for="c-text">Message</label>
+          <textarea id="c-text" class="field" rows="3" maxlength="500" placeholder="Type what the student says"></textarea>
+          <div class="console-meta">
+            <p class="try"><span class="label">Try:</span>
+              <button class="link-button" type="button" data-sample="0">offer and budget</button>
+              <button class="link-button" type="button" data-sample="1">visa approved</button>
+              <button class="link-button" type="button" data-sample="2">booked elsewhere</button>
+            </p>
+            <span id="c-count" class="char-count num">0/500</span>
+          </div>
+          <p id="c-text-error" class="field-error" hidden></p>
+          <div class="console-send">
+            <button id="c-send" class="button" type="submit">Send</button>
+          </div>
+        </div>
+
+        <div id="c-web" class="web-actions" hidden>
+          <button class="web-action" type="button" data-web="listing_view">Viewed a listing</button>
+          <button class="web-action" type="button" data-web="room_saved">Saved a room</button>
+          <button class="web-action" type="button" data-web="price_view">Viewed price</button>
+          <button class="web-action" type="button" data-web="enquiry_started">Started enquiry</button>
+        </div>
+      </div>
+
+      <div class="console-col console-readout" aria-live="polite">
+        <p class="label">Read-out</p>
+        <p id="c-readby" class="readby label" hidden></p>
+        <ol id="c-fields" class="readout-lines"></ol>
+        <p id="c-status" class="readout-status"></p>
+      </div>
+    </form>
+  </section>
 
   <div id="scrim" class="scrim" hidden></div>
   <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-name" hidden>

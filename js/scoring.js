@@ -68,18 +68,20 @@ function recencyWeight(days) {
 
 const round1 = n => Math.round(n * 10) / 10;
 
-function messageContributions(fields) {
+// Each contribution names the extracted fields behind it, so the signal panel can show which ones moved the score.
+export function messageContributions(fields) {
   const m = RULES.message;
   const out = [];
-  if (fields.asked_housing === true) out.push(["Asked about price or availability", m.askedHousing]);
+  const push = (label, points, keys) => out.push({ label, points, fields: keys });
+  if (fields.asked_housing === true) push("Asked about price or availability", m.askedHousing, ["asked_housing"]);
   const days = fields.move_in_days;
-  if (days != null && days <= m.moveInSoonDays) out.push([`Moving in within ${m.moveInSoonDays} days`, m.moveInSoon]);
-  else if (days != null && days <= m.moveInLaterDays) out.push([`Moving in within ${m.moveInLaterDays} days`, m.moveInLater]);
-  if (fields.university && fields.city && fields.budget_gbp != null) out.push(["Shared university, city and budget", m.profileComplete]);
-  if (fields.parent === true) out.push(["Parent is involved", m.parent]);
-  if (fields.objection != null) out.push([`Raised an objection: ${fields.objection}`, m.objection]);
-  if (fields.status === "booked_elsewhere") out.push(["Said they booked elsewhere", m.stopped]);
-  if (fields.status === "not_interested") out.push(["Said they are not interested", m.stopped]);
+  if (days != null && days <= m.moveInSoonDays) push(`Moving in within ${m.moveInSoonDays} days`, m.moveInSoon, ["move_in_days"]);
+  else if (days != null && days <= m.moveInLaterDays) push(`Moving in within ${m.moveInLaterDays} days`, m.moveInLater, ["move_in_days"]);
+  if (fields.university && fields.city && fields.budget_gbp != null) push("Shared university, city and budget", m.profileComplete, ["university", "city", "budget_gbp"]);
+  if (fields.parent === true) push("Parent is involved", m.parent, ["parent"]);
+  if (fields.objection != null) push(`Raised an objection: ${fields.objection}`, m.objection, ["objection"]);
+  if (fields.status === "booked_elsewhere") push("Said they booked elsewhere", m.stopped, ["status"]);
+  if (fields.status === "not_interested") push("Said they are not interested", m.stopped, ["status"]);
   return out;
 }
 
@@ -177,7 +179,7 @@ export function scoreLead(lead, events, now = new Date()) {
 
     if (MESSAGE_SOURCES.includes(event.source)) {
       const fields = event.fields || {};
-      for (const [label, points] of messageContributions(fields)) {
+      for (const { label, points } of messageContributions(fields)) {
         otherBehaviour += points * weight;
         add(label, event.source, points * weight);
       }

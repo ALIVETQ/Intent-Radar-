@@ -215,11 +215,60 @@ function playEnter(row, index) {
   });
 }
 
+const MOVED_MS = 3000;
+const DELTA_MS = 6000;
+const FLASH_MS = 1200;
+const PING_MS = 900;
+const TOAST_MS = 5000;
+const TOAST_LIMIT = 3;
+
 export function createBoard(container) {
   const entries = new Map();
   let rendered = false;
 
-  return function render(items, filter, now) {
+  function signal(key, before, after) {
+    const entry = entries.get(key);
+    if (!entry || !after) return;
+    const { row, refs } = entry;
+
+    const rect = row.getBoundingClientRect();
+    const consoleTop = document.getElementById("console").getBoundingClientRect().top;
+    if (!row.hidden && (rect.top < 0 || rect.bottom > consoleTop)) {
+      row.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" });
+    }
+
+    const flash = el("span", "edge-flash");
+    flash.setAttribute("aria-hidden", "true");
+    row.append(flash);
+    setTimeout(() => flash.remove(), FLASH_MS);
+
+    if (!REDUCED) {
+      const ring = el("span", "ping-ring");
+      ring.setAttribute("aria-hidden", "true");
+      row.append(ring);
+      setTimeout(() => ring.remove(), PING_MS);
+    }
+
+    const diff = after.score - (before ? before.score : 0);
+    row.querySelector(".delta")?.remove();
+    const delta = el("span", `delta${diff < 0 ? " is-negative" : diff === 0 ? " is-zero" : ""}`, formatPoints(diff) === "0" ? "+0" : formatPoints(diff));
+    refs.bucket.parentElement.append(delta);
+    setTimeout(() => delta.remove(), DELTA_MS);
+
+    if (before && before.bucket !== after.bucket) {
+      refs.bucket.textContent = `${before.bucket} → ${after.bucket}`;
+      refs.bucket.classList.add("is-moved");
+      clearTimeout(entry.movedTimer);
+      entry.movedTimer = setTimeout(() => {
+        refs.bucket.textContent = entry.sig.bucket;
+        refs.bucket.classList.remove("is-moved");
+      }, MOVED_MS);
+    }
+  }
+
+  return { render, signal };
+
+  function render(items, filter, now) {
     const animate = rendered && !REDUCED;
     const keys = new Set(items.map(i => i.lead.phone));
     const added = [];
@@ -265,7 +314,20 @@ export function createBoard(container) {
       }
     }
     rendered = true;
-  };
+  }
+}
+
+export function showToast(stack, { name, bucket, before, after, onOpen }) {
+  const toast = el("button", "toast");
+  toast.type = "button";
+  toast.dataset.bucket = bucket;
+  const scoreLine = before ? `score ${before.score} → ${after.score}` : `new lead · score ${after.score}`;
+  toast.append(el("span", "toast-name", name), el("span", "toast-score", scoreLine), el("span", "bucket-label", bucket), el("span", "toast-progress"));
+  toast.setAttribute("aria-label", `${name}, ${scoreLine}, ${bucket}. Open details`);
+  toast.addEventListener("click", () => { toast.remove(); onOpen(); });
+  stack.prepend(toast);
+  while (stack.children.length > TOAST_LIMIT) stack.lastElementChild.remove();
+  setTimeout(() => toast.remove(), TOAST_MS);
 }
 
 export function renderPipeline(bar, counts) {

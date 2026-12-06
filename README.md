@@ -43,6 +43,22 @@ node --test
 - `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
+## Simulating signals
+
+The console at the bottom of the page (click it or press **S**) is where the presenter plays the student.
+
+1. Pick a lead, or "New number…" to create one (name plus a phone like `+919812345678`).
+2. Choose WhatsApp, Call note or Web. For messages, type one or use a "Try:" sample, then press Send (or Enter).
+3. The read-out shows what was understood. The lead's row pings, its score counts to the new value, it moves if its bucket changes, and a toast appears top-right. Click the toast to open the lead.
+
+With `N8N_WEBHOOK_URL` empty, messages are read by the built-in keyword reader (`READ BY: LOCAL RULES`) and the page writes the event to Supabase itself. Once the webhook URL is set (Phase 5), n8n and Gemini read the message and write the event (`READ BY: GEMINI`). If n8n fails or takes more than 10 seconds, the page falls back to the local reader.
+
+These are simulated signals. In production, web events would come from the site tracker, call notes from the call recorder and WhatsApp messages from the WhatsApp Business API.
+
+## Reset demo data
+
+Every send and every stage click writes real rows to Supabase. To go back to the original 15 leads and 69 events, open the Supabase dashboard, go to **SQL Editor**, paste the contents of `supabase/seed.sql`, and run it. (That file is not in the repo yet: add the original `intent-radar-seed.sql` there as `supabase/seed.sql`.) The real-data test (`node --test`) expects the seed state, so reset before running it after a demo.
+
 ## Linking to a lead
 
 Click any row on the board, or focus it and press Enter, to open that lead's detail drawer. The address bar updates to something like `http://localhost:3000/#lead=+919800000004`. Reloading the page, or sharing that link, opens the same lead.

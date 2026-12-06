@@ -78,7 +78,7 @@ Asymmetric, three zones. Not a centred column.
 └───────────────┴──────────────────────────────────────────┴──────────────┘
 ```
 
-- The **Live signal panel** lives in the left rail on desktop, so the viewer sees a message go in and the main area react without switching screens.
+- The **Live signal panel** is a console docked to the bottom of the page (see section 5), so the viewer sees a message go in and the board react without switching screens. The drawer and the scrim end above it, so a message can be sent while a lead's drawer is open.
 - The detail **drawer overlays** the main area. It does not push or resize it.
 - **Below 1100px** the rail folds into a top bar: wordmark plus the filter list as one row of text. This frees the full width for the table, so the 5-column board fits at 1024px. **Below 720px** the filter list is hidden (the pipeline numerals still filter) and the signal panel opens as a bottom sheet. Radar is hidden below 700px.
 - The board's own layout (7 columns, 5 columns, or two-line rows) follows the **board's width**, through container queries, so it always fits beside the rail. See section 5.
@@ -130,7 +130,7 @@ Nothing else gets a gradient, glow, shadow or blur.
 - **JetBrains Mono**: labels, scores, times, points. Mono labels are uppercase, 11px, letter-spacing 0.08em, `--muted`.
 - `font-variant-numeric: tabular-nums` on every score, count and time.
 
-**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus named exceptions: 22px for the board score and the drawer's action title, 26px for the wordmark, and in the drawer 14px for field values and timeline titles, 32px for the lead name and 40px for the score. Big numerals drop to 44px below 720px.
+**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus named exceptions: 12px for inline field errors, 18px for the toast name, 22px for the board score and the drawer's action title, 26px for the wordmark, and in the drawer 14px for field values and timeline titles, 32px for the lead name and 40px for the score. Big numerals drop to 44px below 720px.
 
 ## 5. Components
 
@@ -176,7 +176,15 @@ Board widths (container queries on the board, so the rail never squeezes it):
 6. Timeline: newest first. Mono caps source label, the event title in Inter 14px with any message text in 13px `--muted` under it, relative time on the right in mono (the full timestamp in a title). A 1px `--line` runs down the left with a 6px square node per event: lime if under 24 hours old, `--dim` otherwise.
 While the drawer is open, every poll patches it by key: the score tweens, ticks toggle, new timeline events slide in at the top with a 1.2s lime hairline flash, breakdown lines update or insert by key. It never re-renders or re-slides.
 
-**Toast.** Bottom-left of main, `--bg-2` background, 1px `--line` border, 4px radius, a small dot in the bucket tone: "Karan Malhotra moved Medium to High". Stays 4 seconds, `aria-live="polite"`.
+**Toast.** Top-right below the live indicator (left of the drawer when it is open; full width on phones). A button with a `--bg-2` background, 1px `--line` border and 4px radius: the lead name in Newsreader 18px, "score 68 → 95" in mono, and the bucket label in its tone. A 1px lime progress line shrinks over 5 seconds, then the toast leaves. Clicking it opens that lead's drawer. Up to 3 stack, newest on top. The stack is `aria-live="polite"`.
+
+**Signal console (Phase 4).** Fixed to the bottom, full width, `--bg-2` with a 1px `--line` top edge. Collapsed it is a 52px strip: "SIMULATE A SIGNAL" in mono caps, "PRESS S" in `--dim`, and an arrow on the right. Clicking it or pressing S (when not typing) expands it to 300px (70vh on phones) by animating height over 280ms `cubic-bezier(.16,1,.3,1)`; the board and drawer get matching bottom padding. Expanded, three columns (stacked on phones):
+1. LEAD: a native select of every lead plus "New number…", which reveals name and phone inputs. Errors are one quiet line in mono 12px `--live` under the field.
+2. Source as plain text options (WhatsApp, Call note, Web); the active one is `--ink` with a 2px lime underline. Messages: a textarea (500 characters, live count in mono 11px `--dim`), three "Try:" text links, and the lime Send button ("Sending…" and disabled while a request runs; Enter sends, Shift+Enter is a new line). Web: four plain text buttons split by hairlines that write an event at once.
+3. READ-OUT: "READ BY: LOCAL RULES" or "READ BY: GEMINI" in mono caps (plus "(webhook unavailable)" in `--muted` after a failed webhook), then one mono "key value" line per extracted field, skipping null and false, fading in 40ms apart. Values that moved the score are lime (or `--live` when they cost points). Failures show here as a readable mono line in `--live`.
+On phones the Send button sits in a sticky bar at the bottom of the sheet, above the safe area.
+
+**Signal moment on the board.** After a send: the row scrolls into view if needed, a 1px lime ring (96px, a circle) expands from its left edge over 900ms, the left edge flashes lime, the change shows as mono "+21" (lime), "−40" (`--live`) or "+0" (`--muted`) beside the bucket label for 6 seconds, the score counts from the old value, the ticks toggle, the row moves with FLIP, and the bucket label reads "POTENTIAL → MEDIUM" in lime for 3 seconds. Reduced motion drops the ring, FLIP and count-up and keeps the final values.
 
 **Empty and error states.** Empty: a radar outline in `--line` with no blips and one plain line of text. Error: the same radar at half opacity, a message that says what failed, and a Retry button. After data has loaded once, a failed refresh keeps the data and shows a quiet line: "Could not refresh. Showing data from 15:35. Retry".
 

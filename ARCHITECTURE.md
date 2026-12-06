@@ -44,7 +44,7 @@ Parents often pay, so a message from a parent is a buying signal.
  │     ├─▶ scoring.js  (pure function, no network)                │ message event here    │
  │     │      lead + events ─▶ score, bucket, reasons, next action│                       │
  │     │                                                          │                       │
- │     └─▶ signals.js ── WhatsApp / call text ──▶ POST ──▶  N8N WEBHOOK ──▶ Gemini        │
+ │     └─▶ signal.js ─── WhatsApp / call text ──▶ POST ──▶  N8N WEBHOOK ──▶ Gemini        │
  │            (falls back to a local keyword reader if n8n fails)   (extract fields)      │
  └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -69,11 +69,13 @@ Parents often pay, so a message from a parent is a buying signal.
 │  ├─ config.js        (Supabase URL, publishable key, n8n webhook URL)
 │  ├─ db.js            (all Supabase REST calls)
 │  ├─ scoring.js       (the rulebook, pure functions)
-│  ├─ signals.js       (send text to n8n, local fallback reader)
+│  ├─ signal.js        (send text to n8n, local fallback reader, page writes)
+│  ├─ panel.js         (the signal console at the bottom of the page)
 │  ├─ ui.js            (board rendering and shared helpers)
 │  ├─ drawer.js        (lead detail drawer)
 │  └─ main.js          (startup, polling, wiring)
 ├─ test/scoring.test.mjs   (node --test, no dependencies)
+├─ test/signal.test.mjs    (fallback reader cases)
 ├─ supabase/
 │  ├─ schema.sql
 │  └─ seed.sql         (the owner will add intent-radar-seed.sql here, renamed)
@@ -305,7 +307,7 @@ The unit tests should build their own events with fixed dates rather than rely o
 
 ## 10. Message flow and the n8n contract
 
-`signals.js` sends WhatsApp and call text to n8n. The page does **not** write these events; n8n does.
+`signal.js` sends WhatsApp and call text to n8n. When n8n answers `ok`, the page does **not** write these events; n8n does.
 
 **Request:** `POST {N8N_WEBHOOK_URL}` with JSON.
 
@@ -321,7 +323,7 @@ The unit tests should build their own events with fixed dates rather than rely o
 { "ok": true, "event_id": 130, "fields": { "...all keys from section 5..." } }
 ```
 
-**Timeout and fallback.** Abort the request after 10 seconds, or if the URL is empty or the call fails. Then use the local fallback reader: a small keyword function in `signals.js` that returns the same `fields` shape (for example: words like price, available, room, book set `asked_housing`; "visa" plus "got/granted" sets `visa_status`; numbers after £ or "budget" set `budget_gbp`; "mother", "father", "mom", "papa" set `parent`; "stop", "not interested", "already booked" set `status`). In the fallback case the **page** writes the event to Supabase itself, and shows a small notice: "Used the built-in reader (n8n unavailable)".
+**Timeout and fallback.** Abort the request after 10 seconds, or if the URL is empty or the call fails. Then use the local fallback reader: a small keyword function in `signal.js` that returns the same `fields` shape (for example: words like price, available, room, book set `asked_housing`; "visa" plus "got/granted" sets `visa_status`; numbers after £ or "budget" set `budget_gbp`; "mother", "father", "mom", "papa" set `parent`; "stop", "not interested", "already booked" set `status`). In the fallback case the **page** writes the event to Supabase itself, and shows a small notice: "Used the built-in reader (n8n unavailable)".
 
 ### n8n workflow: `Intent Radar intake`
 

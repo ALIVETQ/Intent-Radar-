@@ -3,6 +3,17 @@ export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ENTER_CAP = 12;
 const SKELETON_ROWS = 6;
+const TICKS = 24;
+const TICK_STAGGER_MS = 12;
+const TICK_MS = 160;
+
+const STAGE_NAMES = {
+  new: "New",
+  applied: "Applied",
+  offer: "Offer",
+  deposit_paid: "Deposit paid",
+  visa_granted: "Visa granted",
+};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -56,18 +67,12 @@ export function odometer(node, value) {
 }
 
 export function relativeTime(iso, now) {
-  if (!iso) return "No activity yet";
-  const seconds = Math.max(0, (now - new Date(iso)) / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
-  if (days < 2) return "Yesterday";
-  if (days < 14) return `${days} days ago`;
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
-  return `${Math.floor(days / 30)} months ago`;
+  if (!iso) return "None yet";
+  const minutes = Math.floor(Math.max(0, now - new Date(iso)) / 60000);
+  if (minutes < 1) return "Now";
+  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
+  return `${Math.floor(minutes / 1440)}d ago`;
 }
 
 function formatPoints(points) {
@@ -84,43 +89,63 @@ function createRow(key) {
   const row = el("li", "row");
   row.dataset.key = key;
 
-  const pill = el("span", "pill");
-  const pillLabel = el("span");
-  pill.append(el("span", "dot"), pillLabel);
-  const bucketCell = el("div", "cell-bucket");
-  bucketCell.append(pill);
-
   const name = el("span", "name");
   const sub = el("span", "sub");
+  const flags = el("span", "flags");
   const leadCell = el("div", "cell-lead");
-  leadCell.append(name, sub);
+  leadCell.append(name, sub, flags);
 
+  const bucket = el("span", "bucket-label");
   const score = el("span", "score num");
-  const heat = el("div", "heat");
-  heat.setAttribute("aria-hidden", "true");
-  const marker = el("span", "heat-marker");
-  heat.append(marker);
-  const scoreCell = el("div", "cell-score");
-  scoreCell.append(score, heat);
+  const ticks = el("span", "ticks");
+  ticks.setAttribute("aria-hidden", "true");
+  const tickEls = Array.from({ length: TICKS }, (_, k) => {
+    const tick = el("span", "tick");
+    tick.style.setProperty("--k", k);
+    return tick;
+  });
+  ticks.append(...tickEls);
+  const scoreline = el("span", "scoreline");
+  scoreline.append(score, ticks);
+  const intentCell = el("div", "cell-intent");
+  intentCell.append(bucket, scoreline);
 
-  const chips = el("ul", "chips");
-  chips.setAttribute("aria-label", "Top reasons");
-  const flags = el("ul", "flags");
-  flags.setAttribute("aria-label", "Flags");
+  const reasons = el("ul", "reasons");
+  reasons.setAttribute("aria-label", "Top reasons");
   const whyCell = el("div", "cell-why");
-  whyCell.append(chips, flags);
+  whyCell.append(reasons);
 
-  const ago = el("span", "ago num");
-  const owner = el("span", "owner");
-  const metaCell = el("div", "cell-meta");
-  metaCell.append(ago, owner);
+  const stage = el("div", "cell-stage");
+  const activity = el("div", "cell-activity num");
+  const owner = el("div", "cell-owner");
 
-  const action = el("span", "action");
+  const actionTitle = el("span", "action-title");
+  const arrow = el("span", "arrow", "→");
+  arrow.setAttribute("aria-hidden", "true");
   const actionCell = el("div", "cell-action");
-  actionCell.append(el("span", "action-label", "Next action"), action);
+  actionCell.append(actionTitle, arrow);
 
-  row.append(bucketCell, leadCell, scoreCell, whyCell, metaCell, actionCell);
-  return { row, refs: { pillLabel, name, sub, score, marker, chips, flags, ago, owner, action }, sig: {} };
+  row.append(leadCell, intentCell, whyCell, stage, activity, owner, actionCell);
+  return {
+    row,
+    refs: { name, sub, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
+    sig: {},
+    lit: 0,
+  };
+}
+
+function setTicks(entry, lit) {
+  entry.lit = lit;
+  entry.refs.tickEls.forEach((tick, k) => {
+    const on = k < lit;
+    if (tick.classList.contains("is-on") !== on) tick.classList.toggle("is-on", on);
+  });
+}
+
+function lightTicks(entry, lit) {
+  entry.row.classList.add("is-lighting");
+  setTicks(entry, lit);
+  setTimeout(() => entry.row.classList.remove("is-lighting"), TICKS * TICK_STAGGER_MS + TICK_MS);
 }
 
 function updateRow(entry, { lead, result }, now, animate) {
@@ -128,42 +153,39 @@ function updateRow(entry, { lead, result }, now, animate) {
 
   if (sig.bucket !== result.bucket) {
     row.dataset.bucket = result.bucket;
-    refs.pillLabel.textContent = result.bucket;
+    refs.bucket.textContent = result.bucket;
     sig.bucket = result.bucket;
   }
 
   setText(refs.name, lead.name || lead.phone);
   setText(refs.sub, subLine(lead));
+  setText(refs.flags, result.flags.join(" · "));
 
   if (sig.score !== result.score) {
     if (animate) tween(refs.score, result.score);
     else { refs.score.textContent = result.score; refs.score.dataset.v = result.score; }
     refs.score.setAttribute("aria-label", `Score ${result.score} of 100`);
-    refs.marker.style.setProperty("--score", result.score);
     sig.score = result.score;
   }
 
   const top = result.reasons.slice(0, 3);
   const reasonsSig = top.map(r => `${r.points}|${r.label}`).join("\n");
   if (sig.reasons !== reasonsSig) {
-    refs.chips.replaceChildren(...top.map(r => {
-      const chip = el("li", "chip");
-      const points = el("span", `chip-points num${r.points < 0 ? " is-negative" : ""}`, formatPoints(r.points));
-      chip.append(points, el("span", "chip-label", r.label));
-      return chip;
+    refs.reasons.replaceChildren(...top.map(r => {
+      const item = el("li", "reason");
+      item.append(
+        el("span", `points num${r.points < 0 ? " is-negative" : ""}`, formatPoints(r.points)),
+        el("span", null, r.label),
+      );
+      return item;
     }));
     sig.reasons = reasonsSig;
   }
 
-  const flagsSig = result.flags.join("\n");
-  if (sig.flags !== flagsSig) {
-    refs.flags.replaceChildren(...result.flags.map(f => el("li", "flag", f)));
-    sig.flags = flagsSig;
-  }
-
-  setText(refs.ago, relativeTime(result.lastActivityAt, now));
-  setText(refs.owner, lead.owner ? `Owner: ${lead.owner}` : "No owner");
-  setText(refs.action, result.nextAction.title);
+  setText(refs.stage, STAGE_NAMES[result.stage] || result.stage);
+  setText(refs.activity, relativeTime(result.lastActivityAt, now));
+  setText(refs.owner, lead.owner || "Unassigned");
+  setText(refs.actionTitle, result.nextAction.title);
 }
 
 function playEnter(row, index) {
@@ -195,7 +217,7 @@ export function createBoard(container) {
       if (!entry) {
         entry = createRow(key);
         entries.set(key, entry);
-        added.push(entry.row);
+        added.push(entry);
       }
       updateRow(entry, item, now, animate);
       const visible = filter === "All" || item.result.bucket === filter;
@@ -209,12 +231,21 @@ export function createBoard(container) {
       if (rendered) flip(container, place); else place();
     }
 
-    if (!REDUCED) {
+    const litFor = entry => Math.round(entry.sig.score / 100 * TICKS);
+    if (REDUCED) {
+      for (const entry of entries.values()) setTicks(entry, litFor(entry));
+    } else {
+      void container.offsetWidth;
+      for (const entry of entries.values()) {
+        const lit = litFor(entry);
+        if (added.includes(entry)) lightTicks(entry, lit);
+        else if (entry.lit !== lit) setTicks(entry, lit);
+      }
       if (!rendered) {
         let i = 0;
         for (const row of container.children) if (!row.hidden) playEnter(row, i++);
       } else {
-        added.forEach(row => playEnter(row, 0));
+        added.forEach(entry => playEnter(entry.row, 0));
       }
     }
     rendered = true;
@@ -223,25 +254,40 @@ export function createBoard(container) {
 
 export function renderPipeline(bar, counts) {
   const total = BUCKETS.reduce((sum, b) => sum + counts[b], 0);
+  const present = BUCKETS.filter(b => counts[b] > 0);
+  const gap = parseFloat(getComputedStyle(bar).getPropertyValue("--bar-gap")) || 0;
+  bar.style.setProperty("--gaps", `${Math.max(0, present.length - 1) * gap}px`);
   let start = 0;
-  for (const bucket of [...BUCKETS].reverse()) {
+  let before = 0;
+  for (const bucket of BUCKETS) {
     const share = total ? counts[bucket] / total : 0;
     const segment = bar.querySelector(`.segment[data-bucket="${bucket}"]`);
-    segment.style.setProperty("--start", `${start * 100}%`);
+    segment.style.setProperty("--start", start);
+    segment.style.setProperty("--offset", `${before * gap}px`);
     segment.style.setProperty("--share", share);
     start += share;
+    if (share > 0) before += 1;
   }
-  const label = `Pipeline temperature: ${BUCKETS.map(b => `${counts[b]} ${b}`).join(", ")}`;
+  const label = `Pipeline: ${BUCKETS.map(b => `${counts[b]} ${b}`).join(", ")}`;
   if (bar.getAttribute("aria-label") !== label) bar.setAttribute("aria-label", label);
 }
 
 export function renderSkeleton(container) {
+  const bone = extra => el("span", `bone${extra ? ` ${extra}` : ""}`);
   container.replaceChildren(...Array.from({ length: SKELETON_ROWS }, () => {
     const row = el("li", "row");
-    for (const area of ["bucket", "lead", "score", "why", "meta", "action"]) {
+    const lead = el("div", "cell-lead");
+    lead.append(bone("is-name"), bone("is-short"));
+    const intent = el("div", "cell-intent");
+    const bucket = el("span", "bucket-label");
+    bucket.append(bone("is-short"));
+    const scoreline = el("span", "scoreline");
+    scoreline.append(bone());
+    intent.append(bucket, scoreline);
+    row.append(lead, intent);
+    for (const area of ["why", "stage", "activity", "owner", "action"]) {
       const cell = el("div", `cell-${area}`);
-      cell.append(el("span", "bone"));
-      if (area === "lead" || area === "why") cell.append(el("span", "bone is-short"));
+      cell.append(bone());
       row.append(cell);
     }
     return row;

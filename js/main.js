@@ -3,9 +3,12 @@ import { scoreLead } from "./scoring.js";
 import { BUCKETS, createBoard, renderPipeline, renderSkeleton, odometer } from "./ui.js";
 
 const POLL_MS = 4000;
+const LIVE_TICK_MS = 1000;
 const BUCKET_RANK = Object.fromEntries(BUCKETS.map((b, i) => [b, i]));
 
-const wordmark = document.querySelector(".wordmark");
+const live = document.getElementById("live");
+const liveText = document.getElementById("live-text");
+const signalCount = document.getElementById("signal-count");
 const rowsEl = document.getElementById("rows");
 const skeletonEl = document.getElementById("skeleton");
 const numeralsEl = document.querySelector(".numerals");
@@ -38,6 +41,8 @@ let items = null;
 let latestLoad = 0;
 let lastGoodAt = null;
 let pollTimer = null;
+let failing = false;
+let signals = 0;
 
 function rank(leads, events, now) {
   const byPhone = new Map();
@@ -67,8 +72,21 @@ function showBoardState(kind, text) {
   show(stateRetry, kind === "error");
 }
 
+function renderLive() {
+  let text = "Live · Syncing";
+  if (lastGoodAt) {
+    const seconds = Math.max(0, Math.round((Date.now() - lastGoodAt) / 1000));
+    text = failing ? `Live · Stale ${seconds}s` : `Live · Synced ${seconds}s ago`;
+  } else if (failing) {
+    text = "Live · Not connected";
+  }
+  setClass(live, "is-stale", failing);
+  if (liveText.textContent !== text) liveText.textContent = text;
+}
+
 function render(now = new Date()) {
   const counts = countBuckets(items);
+  if (signalCount.textContent !== String(signals)) signalCount.textContent = signals;
 
   for (const node of document.querySelectorAll("[data-count]")) {
     const bucket = node.dataset.count;
@@ -108,7 +126,8 @@ function setFilter(next) {
 }
 
 function showFailure(err) {
-  setClass(wordmark, "is-offline", true);
+  failing = true;
+  renderLive();
   if (lastGoodAt) {
     staleText.textContent = `Could not refresh. Showing data from ${timeFormat.format(lastGoodAt)}.`;
     show(staleBox, true);
@@ -131,10 +150,12 @@ async function load() {
     if (id !== latestLoad) return;
     const now = new Date();
     items = rank(leads, events, now);
+    signals = events.length;
     lastGoodAt = now;
+    failing = false;
     show(staleBox, false);
-    setClass(wordmark, "is-offline", false);
     render(now);
+    renderLive();
   } catch (err) {
     if (id !== latestLoad) return;
     showFailure(err);
@@ -154,4 +175,5 @@ document.addEventListener("visibilitychange", () => {
 
 renderSkeleton(skeletonEl);
 show(skeletonEl, true);
+setInterval(renderLive, LIVE_TICK_MS);
 load();

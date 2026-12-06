@@ -3,67 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0A0F16">
+  <meta name="theme-color" content="#121514">
   <title>Intent Radar</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..400;1,6..72,300..400&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div class="app">
     <aside class="rail">
-      <div class="wordmark">
-        <svg class="wordmark-glyph" viewBox="0 0 24 24" aria-hidden="true">
-          <path class="arc arc-outer" d="M3 15a9 9 0 0 1 18 0" />
-          <path class="arc" d="M6.5 15a5.5 5.5 0 0 1 11 0" />
-          <path class="arc" d="M10 15a2 2 0 0 1 4 0" />
-          <circle cx="12" cy="15" r="1.4" />
-        </svg>
-        <span class="wordmark-text">Intent Radar</span>
-      </div>
+      <p class="wordmark">intent <em>radar</em></p>
 
       <nav class="filters" aria-label="Filter leads by intent">
-        <h2 class="rail-heading">Intent</h2>
+        <h2 class="label">Intent</h2>
         <ul class="filter-list">
-          <li><button class="filter" type="button" data-filter="All" aria-pressed="true"><span class="filter-label">All leads</span><span class="filter-count num" data-count="All"></span></button></li>
-          <li><button class="filter" type="button" data-filter="High" aria-pressed="false"><span class="dot" data-bucket="High"></span><span class="filter-label">High</span><span class="filter-count num" data-count="High"></span></button></li>
-          <li><button class="filter" type="button" data-filter="Medium" aria-pressed="false"><span class="dot" data-bucket="Medium"></span><span class="filter-label">Medium</span><span class="filter-count num" data-count="Medium"></span></button></li>
-          <li><button class="filter" type="button" data-filter="Potential" aria-pressed="false"><span class="dot" data-bucket="Potential"></span><span class="filter-label">Potential</span><span class="filter-count num" data-count="Potential"></span></button></li>
-          <li><button class="filter" type="button" data-filter="Low" aria-pressed="false"><span class="dot" data-bucket="Low"></span><span class="filter-label">Low</span><span class="filter-count num" data-count="Low"></span></button></li>
+          <li><button class="filter" type="button" data-filter="All" aria-pressed="true"><span>All</span><span class="filter-count num" data-count="All"></span></button></li>
+          <li><button class="filter" type="button" data-filter="High" data-bucket="High" aria-pressed="false"><span>High</span><span class="filter-count num" data-count="High"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Medium" data-bucket="Medium" aria-pressed="false"><span>Medium</span><span class="filter-count num" data-count="Medium"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Potential" data-bucket="Potential" aria-pressed="false"><span>Potential</span><span class="filter-count num" data-count="Potential"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Low" data-bucket="Low" aria-pressed="false"><span>Low</span><span class="filter-count num" data-count="Low"></span></button></li>
         </ul>
       </nav>
     </aside>
 
     <main class="main">
-      <section class="pipeline" aria-label="Pipeline temperature">
-        <div class="pipeline-bar" id="pipeline-bar" role="img" aria-label="Pipeline temperature loading">
-          <span class="segment" data-bucket="Low"></span>
-          <span class="segment" data-bucket="Potential"></span>
-          <span class="segment" data-bucket="Medium"></span>
+      <header class="page-head">
+        <div>
+          <h1 class="title">Who to call <span class="highlight">first.</span></h1>
+          <p class="label meta"><span data-count="All">–</span> leads · <span id="signal-count">–</span> signals</p>
+        </div>
+        <p id="live" class="live label"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Live · Syncing</span></p>
+      </header>
+
+      <section class="pipeline" aria-label="Pipeline by intent">
+        <div class="pipeline-bar" id="pipeline-bar" role="img" aria-label="Pipeline loading">
           <span class="segment" data-bucket="High"></span>
+          <span class="segment" data-bucket="Medium"></span>
+          <span class="segment" data-bucket="Potential"></span>
+          <span class="segment" data-bucket="Low"></span>
         </div>
         <div class="numerals">
-          <button class="numeral" type="button" data-filter="High" aria-pressed="false"><span class="odometer" data-count="High"></span><span class="numeral-label"><span class="dot" data-bucket="High"></span>High</span></button>
-          <button class="numeral" type="button" data-filter="Medium" aria-pressed="false"><span class="odometer" data-count="Medium"></span><span class="numeral-label"><span class="dot" data-bucket="Medium"></span>Medium</span></button>
-          <button class="numeral" type="button" data-filter="Potential" aria-pressed="false"><span class="odometer" data-count="Potential"></span><span class="numeral-label"><span class="dot" data-bucket="Potential"></span>Potential</span></button>
-          <button class="numeral" type="button" data-filter="Low" aria-pressed="false"><span class="odometer" data-count="Low"></span><span class="numeral-label"><span class="dot" data-bucket="Low"></span>Low</span></button>
+          <button class="numeral" type="button" data-filter="High" data-bucket="High" aria-pressed="false"><span class="odometer" data-count="High"></span><span class="label numeral-label">High</span></button>
+          <button class="numeral" type="button" data-filter="Medium" data-bucket="Medium" aria-pressed="false"><span class="odometer" data-count="Medium"></span><span class="label numeral-label">Medium</span></button>
+          <button class="numeral" type="button" data-filter="Potential" data-bucket="Potential" aria-pressed="false"><span class="odometer" data-count="Potential"></span><span class="label numeral-label">Potential</span></button>
+          <button class="numeral" type="button" data-filter="Low" data-bucket="Low" aria-pressed="false"><span class="odometer" data-count="Low"></span><span class="label numeral-label">Low</span></button>
         </div>
       </section>
 
-      <p id="stale" class="stale" role="status" hidden>
+      <p id="stale" class="note" role="status" hidden>
         <span id="stale-text"></span>
         <button class="link-button" type="button" data-retry>Retry</button>
       </p>
 
-      <p id="filter-note" class="filter-note" hidden>
+      <p id="filter-note" class="note" hidden>
         <span id="filter-note-text"></span>
         <button class="link-button" type="button" data-filter="All">Show all leads</button>
       </p>
 
       <section class="board" aria-label="Leads ranked by intent">
-        <div class="board-head" aria-hidden="true">
-          <span>Intent</span><span>Lead</span><span>Score</span><span>Why</span><span>Last activity</span><span>Next action</span>
+        <div class="board-head label" aria-hidden="true">
+          <span class="cell-lead">Lead</span>
+          <span class="cell-intent">Intent</span>
+          <span class="cell-why">Why</span>
+          <span class="cell-stage">Stage</span>
+          <span class="cell-activity">Last activity</span>
+          <span class="cell-owner">Owner</span>
+          <span class="cell-action">Next action</span>
         </div>
         <ol id="skeleton" class="rows skeleton" aria-hidden="true"></ol>
         <ol id="rows" class="rows"></ol>

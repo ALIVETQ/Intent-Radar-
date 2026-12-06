@@ -4,54 +4,61 @@ Read this together with `ARCHITECTURE.md`. **This file overrides the "Look and f
 
 **The theme is dark only.** There is no light theme, no theme toggle and no `prefers-color-scheme` branching. Build one dark palette and make it excellent.
 
-The goal: a sales tool that looks designed for this exact job, not generated from a template. Someone opening it should see *temperature* (which leads are hot) and *movement* (what just changed) within two seconds.
+The look: a dark, warm-charcoal page with **one lime accent**, an editorial serif for display, a grotesk for UI, and mono caps for labels. Someone opening it should see which leads are lit (High) and what just changed within two seconds.
 
 ## 1. The idea
 
-**Intent is temperature, and the whole product is a radar.**
+**Intent is brightness, and the whole product is a radar.**
 
-- Every lead has a heat: High is hot, Low is cold. The thermal scale is the one colour system in the product. The rest of the interface is monochrome blue-grey, so colour only ever means heat.
+- Every lead has a tone. High is lit lime; Medium, Potential and Low fade from `--ink` to `--muted` to `--dim`. There is one accent hue in the product (lime), plus red for the live dot and negative points. Everything else is warm charcoal and off-white.
 - Every signal is a ping. When something happens to a lead, the interface answers with a visible ping and a visible move.
-- The signature screen is a **Radar view**: leads are blips on concentric rings, hottest in the middle. When a message arrives, the blip pings and slides to its new ring while the viewer watches.
+- The signature screen is a **Radar view**: leads are blips on concentric rings, High in the middle. When a message arrives, the blip pings and slides to its new ring while the viewer watches.
 
-Keep the Board (a ranked list) as the working screen. The Radar is the showpiece for the demo.
+Keep the Board (a ranked table) as the working screen. The Radar is the showpiece for the demo.
 
 ## 2. Anti-slop rules
 
 These are the habits that make generated interfaces look generated. Treat every one as a bug.
 
-**The specificity test.** For every element, ask: could this be pasted into any other SaaS dashboard unchanged? If yes, redo it using this product's own content: leads, intake months, halls, deposits, CAS, visa, heat.
+**The specificity test.** For every element, ask: could this be pasted into any other SaaS dashboard unchanged? If yes, redo it using this product's own content: leads, intake months, halls, deposits, CAS, visa.
+
+**The accent rule**
+- Lime (`--lime`) appears only on: the High bucket (its label, lit ticks, the row's left edge bar, its numeral and its pipeline segment), the active filter, the primary button, the single highlight block in the page header, the wordmark's "radar", and positive point values.
+- Red (`--live`) appears only on: the live dot and negative point values (for example −5 objection, −40 booked elsewhere).
+- Buckets are told apart by tone, not hue: High = `--lime`, Medium = `--ink`, Potential = `--muted`, Low = `--dim`.
+- No other hue anywhere. No blue, orange, purple, teal or grey-blue.
+
+**Shape: no pills, no boxes**
+- No `border-radius` above 4px anywhere except the live dot and the ping ring (circles). Buttons are 4px.
+- No bordered or filled box around a data value: no bucket pills, no reason chips, no flag badges, no raised or filled active-filter block. Data is plain text, separated by whitespace and 1px hairlines.
+- No identical rounded cards. The board is a table of rows with hairlines between them.
 
 **Visual**
-- No gradient text. No gradient borders. No glowing halos or neon outer glows on cards or text.
-- No glassmorphism, no blurred translucent panels, no aurora or mesh-gradient backgrounds.
-- No purple or violet anywhere. No single neon accent on a dark background (no acid green, no electric cyan).
+- The only gradient is the single ambient glow on `body` (section 4). No gradient on any surface, bar, button, text or border.
+- No box-shadow, no text-shadow, no blur, no glassmorphism, no glow.
 - No sparkle, magic-wand or "AI" icons. No "AI-powered" or "Smart" badges. Nothing in the interface says it was made by a model.
-- No emoji as icons or markers. Draw icons as inline SVG.
+- No emoji. Draw icons as inline SVG.
 - No icon-in-a-circle above a title and a blurb. No three-column feature-card grids.
-- No identical rounded cards repeated down the page. Rows are ruled lines. Radius is 2px on rows and inputs, 10px on the drawer and panels, nothing larger.
-- No soft drop shadow under everything. On dark, depth comes from surface lightness and hairlines, not shadow.
-- No centred hero, no big empty welcome banner, no avatar-and-bell top bar for decoration.
+- No avatar-and-bell top bar, no welcome banner.
 - No decorative charts or sparklines that show no real data.
-- No pill-shaped everything. Pills are for bucket labels only.
 
 **Copy**
 - No marketing verbs: unlock, elevate, supercharge, seamless, streamline, empower, leverage, effortless.
-- No "Welcome back", no exclamation marks, no "Oops!", no "Something went wrong". Say what failed and what to do: "Could not reach the database. Check your connection and retry."
+- No "Welcome back", no exclamation marks in interface text, no "Oops!", no "Something went wrong". Say what failed and what to do: "Could not reach the database. Check your connection and retry."
 - No em-dash asides and no "it's not X, it's Y" phrasing in any label, tooltip or empty state.
 - Buttons say exactly what they do: "Send message", "Copy message", "Move to Offer".
 - Use the product's own words: intake, halls, deposit, CAS, visa granted, shortlist, move-in.
 - No invented testimonials, fake metrics or made-up company names. The 15 seed leads are the only content.
 
 **Code**
-- No comments that narrate the obvious ("// initialize the app"), no banner comments, no TODO lists left behind.
+- No comments that narrate the obvious, no banner comments, no TODO lists left behind.
 - No console.log left in, no dead code, no unused CSS.
 - No `!important` except inside the reduced-motion block.
 - Magic numbers belong in `RULES` (scoring) or in the CSS tokens. Names are plain and consistent.
 
 **Behaviour**
 - No confetti, no bouncing buttons, no parallax, no cursor trails, no looping decoration.
-- The only looping animations allowed: the radar sweep and the wordmark heartbeat. Everything else plays once, in response to a real change.
+- The only looping animations allowed: the live dot pulse, the skeleton shimmer while loading, and the radar sweep. Everything else plays once, in response to a real change.
 - No fake "thinking" states. The reading state appears only while a real request is running.
 - No animation that restarts on every poll (see section 8).
 
@@ -62,94 +69,107 @@ Asymmetric, three zones. Not a centred column.
 ```
 ┌───────────────┬──────────────────────────────────────────┬──────────────┐
 │ LEFT RAIL     │ MAIN                                     │ DRAWER       │
-│ 280px         │ Board (ranked ruled list)  or  Radar     │ 420px        │
-│               │                                          │ slides over  │
-│ wordmark      │ Pipeline temperature bar                 │ main from    │
-│ Board | Radar │ ─────────────────────────────            │ the right    │
-│ bucket filter │ rows ...                                 │ on row click │
-│ Live signal   │                                          │ (lead detail)│
-│ panel         │                                          │              │
+│ 280px         │ Page header: "Who to call first." + live │ 420px        │
+│               │ Pipeline bar and numerals                │ slides over  │
+│ wordmark      │ Board (ranked table)  or  Radar          │ main from    │
+│ INTENT filter │ ─────────────────────────────            │ the right    │
+│ Live signal   │ rows ...                                 │ on row click │
+│ panel (Ph. 4) │                                          │ (lead detail)│
 └───────────────┴──────────────────────────────────────────┴──────────────┘
 ```
 
-- The **Live signal panel** lives in the left rail, always visible on desktop, so the viewer sees a message go in and the main area react without switching screens.
+- The **Live signal panel** lives in the left rail on desktop, so the viewer sees a message go in and the main area react without switching screens.
 - The detail **drawer overlays** the main area. It does not push or resize it.
-- Under 900px: the rail collapses into a top bar with a button that opens the signal panel as a bottom sheet. The Board is the default, and Radar is hidden below 700px.
-- Side gutter at least 16px at every width. The page body never scrolls sideways.
+- **Below 1100px** the rail folds into a top bar: wordmark plus the filter list as one row of text. This frees the full width for the table, so the 5-column board fits at 1024px. **Below 720px** the filter list is hidden (the pipeline numerals still filter) and the signal panel opens as a bottom sheet. Radar is hidden below 700px.
+- The board's own layout (7 columns, 5 columns, or two-line rows) follows the **board's width**, through container queries, so it always fits beside the rail. See section 5.
+- Side gutter 32px on desktop, 16px on phones. The page body never scrolls sideways.
 
 ## 4. Design tokens (dark only)
 
-Define these once in `:root` and style everything through them. Set `color-scheme: dark` on `:root`, an explicit `background: var(--bg)` on `body`, and `<meta name="theme-color" content="#0A0F16">`. Do not write any light-theme or media-query colour overrides.
+Define these once in `:root` and style everything through them. Set `color-scheme: dark` on `:root` and `<meta name="theme-color" content="#121514">`. Do not write any light-theme or media-query colour overrides.
 
 ```css
 :root {
   color-scheme: dark;
 
-  /* chrome: deep ink, biased blue. Not pure black, not pure white. */
-  --bg:      #0A0F16;
-  --surface: #111823;   /* rail, drawer, signal panel */
-  --raised:  #172131;   /* hover, popovers, toast */
-  --ink:     #E6EBF2;   /* main text */
-  --muted:   #8C99AC;   /* secondary text, at least 4.5:1 on --bg */
-  --line:    #1F2A3A;   /* hairlines and rings */
+  --bg:    #121514;   /* page */
+  --bg-2:  #191B1D;   /* hover wipe, skeletons, drawer */
+  --line:  #2C2C2C;   /* hairlines, unlit ticks */
+  --ink:   #ECEAE3;   /* primary text, warm off-white, never pure white */
+  --muted: #A3A59F;   /* secondary text */
+  --dim:   #7E817C;   /* tertiary, only for non-critical info */
+  --lime:  #D4FF3C;   /* the one accent; text on lime is --bg */
+  --live:  #F64F41;   /* only the live dot and negative values */
 
-  /* the thermal scale: the only colours with meaning */
-  --hot:  #FF5A3C;   /* High */
-  --warm: #F0A82A;   /* Medium */
-  --cool: #4F9BE0;   /* Potential */
-  --cold: #8592A5;   /* Low */
+  --font-display: "Newsreader", Georgia, serif;
+  --font-body:    "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, Consolas, monospace;
 
-  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --font-body:    "Instrument Sans", "Segoe UI", system-ui, sans-serif;
-  --font-mono:    "IBM Plex Mono", ui-monospace, Consolas, monospace;
-
-  --r-tight: 2px;     /* rows, inputs */
-  --r-panel: 10px;    /* drawer, toast, signal panel */
-  --r-pill: 999px;    /* bucket pills only */
-
-  --ease-out:    cubic-bezier(.2, .8, .2, 1);
-  --ease-spring: cubic-bezier(.3, 1.35, .5, 1);
-  --t-fast: 140ms;
-  --t-base: 260ms;
-  --t-slow: 520ms;
+  --r: 4px;           /* the largest radius in the app, except the live dot */
 }
+
+[data-bucket="High"]      { --tone: var(--lime); }
+[data-bucket="Medium"]    { --tone: var(--ink); }
+[data-bucket="Potential"] { --tone: var(--muted); }
+[data-bucket="Low"]       { --tone: var(--dim); }
 ```
 
+**Ambient light.** One fixed radial gradient on `body`, a soft lime glow rising from the bottom right:
+`background: radial-gradient(60% 50% at 70% 100%, rgba(212,255,60,0.10), transparent 70%) fixed, var(--bg);`
+Nothing else gets a gradient, glow, shadow or blur.
+
 **Working in dark**
-- **Depth** comes from lightness steps (`--bg`, `--surface`, `--raised`) and 1px `--line` borders, not shadows.
-- **Glow is functional only.** The only glows allowed are the ping ring and the heat marker, because they signal a live change. Nothing else glows.
-- **Selection, scrollbars and controls** are dark too: `::selection { background: color-mix(in srgb, var(--hot) 35%, transparent) }`, `scrollbar-color: var(--line) transparent`, and inputs and selects styled with `--surface` and `--line`.
-- **Text** is `--ink` or `--muted`. Never pure `#FFFFFF` and never body text below 4.5:1 contrast.
-- **Focus ring:** 2px, `--ink`, 2px offset, on every control.
-- **Gradients** are allowed only where they carry data: the heat strip and the radar sweep. Keep sweep opacity low so it does not band on dark.
+- Depth comes from `--bg` / `--bg-2` and 1px `--line` hairlines, never shadows.
+- `::selection { background: var(--lime); color: var(--bg) }`, `scrollbar-color: var(--line) transparent`.
+- Text is `--ink`, `--muted` or `--dim`. `--ink` (15.3:1) and `--muted` (7.4:1) pass 4.5:1 on `--bg`. `--dim` is 4.65:1 on `--bg` and 4.37:1 on `--bg-2`, so use it only for non-critical text (flags, the Low label, separators).
+- Focus ring: 2px `--ink`, 2px offset, on every control.
 
-Load fonts with one Google Fonts stylesheet: Bricolage Grotesque (display), Instrument Sans (body), IBM Plex Mono (data). Keep the stack fallbacks. Use `font-variant-numeric: tabular-nums` on every score, count, time and phone number.
+**Type.** One Google Fonts stylesheet with preconnect and `display=swap`: Newsreader (weights 300 to 400, roman and italic), Inter (400, 500), JetBrains Mono (400, 500). No other fonts.
+- **Newsreader**, letter-spacing −0.02em: page title, big numerals, lead names, wordmark.
+- **Inter**: everything else.
+- **JetBrains Mono**: labels, scores, times, points. Mono labels are uppercase, 11px, letter-spacing 0.08em, `--muted`.
+- `font-variant-numeric: tabular-nums` on every score, count and time.
 
-**Type scale:** 12 / 13 / 15 / 18 / 24 / 40 / 64. Big numbers (pipeline counts) use the display face at 64. Scores, times, phones and field values use mono. Body text stays under 65 characters wide.
-
-**Bucket pills** carry a text label as well as colour. Background is the bucket colour mixed 16% into `--surface`, text is the bucket colour mixed 25% with `--ink`, plus a 6px solid dot in the pure bucket colour. Check contrast is at least 4.5:1.
-
-**Texture:** a very faint concentric-ring pattern (circles in `--line`, about 5% opacity) behind the left rail wordmark and behind the empty state. Nothing else is textured.
+**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus two named exceptions: 22px for the mono score and 26px for the wordmark. Big numerals drop to 44px below 720px.
 
 ## 5. Components
 
-**Wordmark.** "Intent Radar" in the display face, with a small SVG glyph: three concentric arcs and a dot. The outer arc slowly pulses (opacity 0.4 to 1, 3s) as a heartbeat while polling is healthy, and goes still and grey if Supabase is unreachable.
+**Wordmark.** "intent radar" in Newsreader 26px, with "radar" in italic lime. No glyph and no background texture.
 
-**Pipeline temperature bar (top of main).** One horizontal bar split into four segments, widths proportional to the bucket counts, coloured cold to hot from left to right. Under it, four big numerals (High, Medium, Potential, Low) separated by hairlines, not boxed. Each numeral is also a filter button. Segments animate their width and numerals roll when counts change.
+**Page header (top of main).** Left: the serif 44px title "Who to call first." with "first." in the highlight block: lime background, `--bg` text, padding `0 0.15em`, radius 4px. This is the only highlight block in the app. Under it, a mono caps meta line with live counts: "15 LEADS · 69 SIGNALS". Right-aligned: the live indicator, a `--live` dot (the only fully round shape) plus mono "LIVE · SYNCED 3S AGO". The seconds reset on every successful poll. If a poll fails it reads "LIVE · STALE 12S" in `--muted` and the dot stops pulsing. The indicator is not an `aria-live` region, because it changes every second.
 
-**Board row (ruled, not carded).** Hairline between rows. Columns: bucket dot and pill, name and course, score in mono with a heat strip, three reason chips, flags, last activity, owner, next action.
+**Rail filter.** Section label "INTENT" in mono caps. Rows: All, High, Medium, Potential, Low, each plain text with the count right-aligned in mono. No dots, no icons, no fill. Active row: lime text and a 2px lime bar on its left edge. Hover: text goes to `--ink`.
 
-**Heat strip** (replaces a plain progress bar). A thin 6px strip showing a gradient from `--cold` to `--cool` to `--warm` to `--hot`, with a small `--ink` marker at the score position. The marker slides when the score changes. This is the product's recognisable detail.
+**Pipeline bar.** One 6px bar, four segments with widths proportional to the bucket counts, 2px gaps, square ends. Order left to right **High, Medium, Potential, Low**, matching the numerals. Segment colours `--lime`, `--ink`, `--muted`, `--dim`. Under it, four columns separated by 1px hairlines (not boxed): the count in Newsreader 300 at 72px (High in lime, the others in `--ink`), and the mono caps label under it. Each column is a filter; active = 2px underline in that column's tone.
 
-**Reason chips.** Small, 2px radius, mono for the points ("+35"), body font for the label. Negative points use `--cold`, not red, so red keeps meaning hot.
+**The board is a table.** CSS grid on the header row and every data row, so columns align down the page. The header row is mono caps 11px `--muted`, plain text and not clickable, with one hairline below it, sticky at the top of the scroll area. Rows: padding 18px top and bottom, 14px on the left (room for the High edge bar), 1px `--line` between rows, no background. High rows carry a 2px lime bar on the left edge. Hover: a `--bg-2` wipe, nothing else changes.
 
-**Source icons** (inline SVG, 1.5px stroke, 16px): web is a cursor, call is a handset, WhatsApp is a speech bubble with a tail (do not copy any logo), CRM is a tag. Each source has a fixed position in the timeline's left gutter.
+| Column | Content |
+|---|---|
+| LEAD | Name in Newsreader 20px `--ink`. Under it "course · university" in Inter 13px `--muted`, one line with ellipsis. If the lead has flags, a third line in mono caps 11px `--dim`, plain text. |
+| INTENT | Line 1: bucket label in mono caps in the bucket tone. Line 2: the score in mono 22px `--ink` next to the tick meter. |
+| WHY | The top three reasons inline: points in mono (lime if positive, `--live` if negative), then the label in Inter 13px `--ink`. A 1px × 12px hairline between items. A reason wraps as a unit. No boxes. |
+| STAGE | `crm_stage` in plain Inter 13px ("Deposit paid"). |
+| LAST ACTIVITY | Mono 13px `--muted`, "3d ago". |
+| OWNER | Inter 13px `--muted`. |
+| NEXT ACTION | Right-aligned. Title in Inter 13px 500 `--ink`, then "→" in the bucket tone. |
 
-**Stage rail** (in the drawer header). Five nodes joined by a line: new, applied, offer, deposit, visa. Nodes up to the current stage are filled `--ink`, and the current node has a ring pulse. Beside it a phase chip: "Browsing", "Committing" or "Scrambling", with the multiplier ("×1.2"). This is the Task 1 journey made visible.
+Board widths (container queries on the board, so the rail never squeezes it):
+- **1060px and wider:** all seven columns, `minmax(0,1.3fr) 150px minmax(0,2.1fr) 92px 104px 64px minmax(0,1.3fr)`, column gap 20px.
+- **720 to 1059px:** STAGE and OWNER hidden, `minmax(0,1.5fr) 150px minmax(0,2.4fr) 104px minmax(0,1.2fr)`.
+- **Below 720px:** two-line rows. Line 1: name left, score and ticks right. Line 2: bucket label · next action. WHY, LAST ACTIVITY, the course line, flags and the header row are hidden.
 
-**Toast.** Bottom-left of main, 10px radius, `--raised` background, a ping dot in the bucket colour: "Karan Malhotra moved Medium to High". Stays 4 seconds, `aria-live="polite"`.
+**Tick meter** (replaces the heat strip). 24 vertical ticks, 2px wide, 12px tall, 2px apart. Lit ticks = `round(score / 100 × 24)` in the bucket tone; unlit ticks are `--line`. The ticks are built once per row. Updates only toggle a class on the ticks that changed; never rebuild them. This is the product's recognisable detail.
 
-**Empty and error states.** Empty: a radar with no blips and one plain line of text. Error: the same radar greyed, a message that says what failed, and a Retry button.
+**Source icons** (inline SVG, 1.5px stroke, 16px, `--muted`): web is a cursor, call is a handset, WhatsApp is a speech bubble with a tail (do not copy any logo), CRM is a tag.
+
+**Stage rail** (in the drawer header). Five nodes joined by a hairline: new, applied, offer, deposit, visa. Nodes up to the current stage are filled `--ink`; the current node is lime. Beside it a phase label in mono caps: "BROWSING", "COMMITTING" or "SCRAMBLING", with the multiplier ("×1.2"). No pill around it.
+
+**Buttons.** Primary: lime fill, `--bg` text, 4px radius, Inter 13px 500. Secondary actions are underlined text links in `--ink`.
+
+**Toast.** Bottom-left of main, `--bg-2` background, 1px `--line` border, 4px radius, a small dot in the bucket tone: "Karan Malhotra moved Medium to High". Stays 4 seconds, `aria-live="polite"`.
+
+**Empty and error states.** Empty: a radar outline in `--line` with no blips and one plain line of text. Error: the same radar at half opacity, a message that says what failed, and a Retry button. After data has loaded once, a failed refresh keeps the data and shows a quiet line: "Could not refresh. Showing data from 15:35. Retry".
 
 ## 6. Motion system
 
@@ -158,10 +178,11 @@ Animate **only `transform` and `opacity`** (plus `clip-path` for reveals). Never
 | Moment | Effect | Duration |
 |---|---|---|
 | First load | Rows rise 8px and fade in, staggered 25ms apart, capped at 12 rows. They start from visible resting state: use `animation-fill-mode: backwards` | 320ms each |
-| Row hover | A tint wipes in from the left edge (`transform: scaleX(0 to 1)`, origin left) and the name shifts 2px right | 140ms |
-| Score change | Number counts up or down (tween), heat marker slides, a small delta chip ("+45") floats up 12px and fades | 600ms |
+| Row hover | A `--bg-2` wipe from the left edge (`transform: scaleX(0 to 1)`, origin left) and the name shifts 2px right | 140ms |
+| Tick meter, first load | Ticks light left to right, 12ms apart per tick | 160ms each |
+| Score change | Number counts up or down (tween); only the ticks that change toggle; a small delta label ("+45", plain mono text, no box) floats up 12px and fades | 600ms, ticks 160ms |
 | Reorder | **FLIP**: rows slide from old to new position | 450ms, `--ease-out` |
-| Bucket change | Row gets a bucket-coloured left-edge flash that fades over 1.6s, the pill morphs colour, the toast enters | 1.6s |
+| Bucket change | Row gets a left-edge flash in the new bucket tone that fades over 1.6s, the bucket label and ticks change tone, the toast enters | 1.6s |
 | Pipeline numerals | Digits roll vertically (odometer) when a count changes | 360ms |
 | Drawer open | Slides in from the right (`translateX(24px to 0)` plus fade), then its sections stagger in 40ms apart | 320ms |
 | Timeline | The vertical line grows downward (`scaleY`, origin top), nodes pop in (`scale(.6 to 1)`) staggered 40ms | 500ms |
@@ -169,12 +190,12 @@ Animate **only `transform` and `opacity`** (plus `clip-path` for reveals). Never
 | Copy button | Label morphs to "Copied" and a check mark draws itself (`stroke-dashoffset`) | 400ms |
 | Signal ping | A ring expands from the affected lead (`scale 1 to 2.6`, opacity .6 to 0) | 900ms |
 | Reading a message | Send button becomes "Reading message", a thin scan line sweeps across the textarea | until the reply arrives |
-| Fields understood | Extracted fields appear as chips, one by one, 80ms apart ("Move-in within 60 days", "Budget £800", "Parent") | 80ms stagger |
-| Skeleton | Dark grey bars with a slow shimmer while the first load is pending | loop |
+| Fields understood | Extracted fields appear as plain labelled lines (mono caps label, value in `--ink`), one by one, 80ms apart ("MOVE-IN  within 60 days", "BUDGET  £800", "PARENT  yes") | 80ms stagger |
+| Skeleton | `--bg-2` bars on the same grid as the real rows, with a slow opacity shimmer while the first load is pending | loop |
 
-**Easing:** default `--ease-out`. Anything that should feel like it lands (blip arriving at a ring, chip popping in) uses `--ease-spring`. Nothing bounces more than one overshoot.
+**Easing:** default `--ease-out`. Anything that should feel like it lands (blip arriving at a ring, a field line popping in) uses `--ease-spring`. Nothing bounces more than one overshoot.
 
-**Reduced motion.** Respect `prefers-reduced-motion: reduce`. In that mode: no sweep, no pings, no count-up, no FLIP, no stagger. State changes still show through a static colour flash on the row and the toast. Put this at the end of the CSS:
+**Reduced motion.** Respect `prefers-reduced-motion: reduce`. In that mode: no sweep, no pings, no count-up, no FLIP, no stagger. State changes still show through a static edge flash on the row and the toast. Put this at the end of the CSS:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -218,41 +239,43 @@ export function tween(el, to, ms = 600) {
 }
 ```
 
-Ping and sweep:
+Ping and sweep (no gradients: the sweep is a single hairline arm):
 
 ```css
 .ping { position: relative; }
 .ping::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
-  border: 2px solid var(--c); animation: ping 900ms var(--ease-out) 1 forwards;
+  border: 1.5px solid var(--tone); animation: ping 900ms var(--ease-out) 1 forwards;
 }
 @keyframes ping { from { transform: scale(1); opacity: .6 } to { transform: scale(2.6); opacity: 0 } }
 
 .sweep {
-  position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from 0deg, transparent 0 300deg, color-mix(in srgb, var(--ink) 10%, transparent) 360deg);
+  position: absolute; left: 50%; top: 0; width: 1px; height: 50%;
+  background: var(--line); transform-origin: bottom center; pointer-events: none;
   animation: spin 8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg) } }
 ```
 
+The ping ring is an outline that scales and fades once. It is the only round outline besides the live dot and radar blips, and it is not a glow.
+
 ## 7. The Radar view
 
 An SVG, `viewBox="0 0 800 800"`, scaling to its container, centre `(400, 400)`, sitting on `--bg`.
 
-**Rings, hottest at the centre**
+**Rings, High at the centre**
 
 | Bucket | Band centre radius | Ring colour |
 |---|---|---|
-| High | 110 | `--hot` |
-| Medium | 200 | `--warm` |
-| Potential | 290 | `--cool` |
-| Low | 365 | `--cold` |
+| High | 110 | `--lime` |
+| Medium | 200 | `--ink` |
+| Potential | 290 | `--muted` |
+| Low | 365 | `--dim` |
 
-- Draw each ring as a thin circle at the outer edge of its band, stroked in its bucket colour at about 35% opacity, with a label on the top axis ("HIGH", "MEDIUM", "POTENTIAL", "LOW") in mono, 11px, letter-spaced. Draw 8 faint spokes in `--line`. The centre carries a small label "BOOKING".
-- **Blip** = a circle, radius 17, ring stroke 2px in the bucket colour, fill the bucket colour at 18% over `--bg`, with the lead's initials in mono 11px in `--ink`. Set `transform-box: fill-box; transform-origin: center` on anything you scale.
+- Draw each ring as a thin circle at the outer edge of its band, stroked in its bucket tone at about 35% opacity, so the rings fade from lime at the centre to `--dim` at the edge, with a label on the top axis ("HIGH", "MEDIUM", "POTENTIAL", "LOW") in mono, 11px, letter-spaced. Draw 8 faint spokes in `--line`. The centre carries a small label "BOOKING".
+- **Blip** = a circle, radius 17, ring stroke 1.5px in the bucket tone, fill `--bg`, with the lead's initials in mono 11px in `--ink`. Set `transform-box: fill-box; transform-origin: center` on anything you scale.
 - **Position.** Radius: inside the bucket's band, a higher score sits closer to the centre (map the score range of that bucket onto the band width, about ±40px around the band centre). Angle: spread blips with the golden angle (137.5 degrees) in order of score, offset per bucket. If two blips are closer than 44px, nudge the later one along the ring until clear.
-- **Sweep.** A `.sweep` layer clipped to the outer circle, rotating over 8 seconds. Each blip glints as the sweep passes: give each blip the CSS variable `--angle` (its angle in degrees, clockwise from the top) and use the animation below.
+- **Sweep.** A `.sweep` hairline arm from the centre to the outer ring, rotating over 8 seconds. No gradient. Each blip glints as the sweep passes: give each blip the CSS variable `--angle` (its angle in degrees, clockwise from the top) and use the animation below.
 
 ```css
 .blip { opacity: .88; animation: glint 8s linear infinite; animation-delay: calc(var(--angle) / 360 * 8s); }
@@ -260,8 +283,8 @@ An SVG, `viewBox="0 0 800 800"`, scaling to its container, centre `(400, 400)`, 
 ```
 
 - **Hover:** the blip scales to 1.2 and a small label card appears next to it (name, score, top reason). **Click:** opens the same drawer as the Board.
-- **When a signal arrives** for a lead: the blip gets the ping ring. If its bucket changed, it travels to its new position along a straight path in 700ms using `--ease-spring`, and a thin trail line in the bucket colour draws from old to new (`stroke-dashoffset`) and fades over 1.2s. The toast enters as the blip lands.
-- **Selected lead:** its blip gets a permanent soft outer ring, and the rest dim to 55% opacity.
+- **When a signal arrives** for a lead: the blip gets the ping ring. If its bucket changed, it travels to its new position along a straight path in 700ms using `--ease-spring`, and a thin trail line in the bucket tone draws from old to new (`stroke-dashoffset`) and fades over 1.2s. The toast enters as the blip lands.
+- **Selected lead:** its blip gets a permanent second outline ring in lime, and the rest dim to 55% opacity.
 - Never rebuild the SVG on poll. Update blip positions by key.
 
 ## 8. Rules that stop the animation from breaking
@@ -281,33 +304,36 @@ Phases are the ones in `ARCHITECTURE.md`. Build the effect in the phase listed, 
 | Phase | Design and motion work |
 |---|---|
 | 0 | Fonts, dark tokens, the three-zone layout shell with the wordmark |
-| 2 | Pipeline temperature bar, ruled rows, heat strip, pills and chips, first-load stagger, row hover, count-up, FLIP reorder, skeleton |
-| 3 | Drawer slide, timeline draw, breakdown bars, stage rail with phase chip, copy-button morph |
-| 4 | Signal ping, bucket-change flash and toast, delta chip, "reading message" state, fields-understood chips |
+| 2 (revised) | Page header with highlight block and live indicator, tone system, pipeline bar in High to Low order, board as an aligned grid table, tick meter |
+| 2 | Pipeline bar, ruled table rows, tick meter, first-load stagger, row hover, count-up, FLIP reorder, skeleton |
+| 3 | Drawer slide, timeline draw, breakdown bars, stage rail with phase label, copy-button morph |
+| 4 | Signal ping, bucket-change flash and toast, delta label, "reading message" state, fields-understood lines |
 | 5 | The reading state runs against the real n8n call, with the visible "built-in reader" notice on fallback |
 | 6 | **Radar view**, sweep and glints, blip travel with trail, reduced-motion pass, slop check, final polish |
 
-**If time runs short, cut in this order** (first item first): Radar sweep glints, then blip trails, then the odometer, then timeline draw. Never cut: keyed updates, the heat strip, the bucket-change flash plus toast, the fields-understood chips, and reduced-motion support. Those carry the demo.
+**If time runs short, cut in this order** (first item first): Radar sweep glints, then blip trails, then the odometer, then timeline draw. Never cut: keyed updates, the tick meter, the bucket-change flash plus toast, the fields-understood lines, and reduced-motion support. Those carry the demo.
 
 ## 10. Slop check before every phase report
 
 Before telling the owner a phase is done, go through this list against the running page. If any answer is no, fix it first.
 
-1. Is every colour on screen either neutral chrome or a thermal colour that means a bucket?
-2. Is there any gradient that does not carry data?
-3. Is there any glow, blur, shadow or emoji that is not listed as allowed?
-4. Does every label, button and message use the product's own words, with no marketing verbs or filler?
-5. Does an update with no data change do nothing visible?
-6. Are all contrast ratios at least 4.5:1 for text?
-7. Would any element look identical in a different product's dashboard? If so, replace it.
-8. Does it still work with reduced motion on?
+1. Search the CSS for `border-radius` values over 4px. The only matches allowed are the live dot and, from Phase 4, the ping ring (both are circles by definition).
+2. No element wraps a data value in a bordered or filled box.
+3. Only one accent hue exists on the page (lime), plus red for the live dot and negative points.
+4. Every column's left edges line up across all rows (screenshot and look).
+5. No gradient other than the single body glow. No box-shadow, no blur, no emoji.
+6. Only fonts: Newsreader, Inter, JetBrains Mono.
+7. Contrast: `--muted` and `--ink` pass 4.5:1 on `--bg`. `--dim` is used only for non-critical text.
+8. An update with no data change does nothing visible (the live counter text is the only exception).
+9. Copy uses the product's own words, with no marketing verbs or filler.
+10. It still works with reduced motion on.
 
 ## 11. Demo moments to design for
 
-1. **Open on the Board.** The pipeline bar settles and rows rise in. The viewer sees the temperature at a glance.
-2. **Click a High lead.** The drawer slides in, the stage rail lights up to "Scrambling ×1.2", the breakdown bars grow. This is "why it is High", visible.
+1. **Open on the Board.** The pipeline bar settles and rows rise in. The viewer sees how many leads are lit at a glance.
+2. **Click a High lead.** The drawer slides in, the stage rail lights up to "SCRAMBLING ×1.2", the breakdown bars grow. This is "why it is High", visible.
 3. **Switch to Radar.** Blips glint as the sweep passes.
-4. **Send a message in the signal panel** such as "Jan se room chahiye, budget 800". The scan line runs, the understood fields pop in one by one, then the lead's blip pings and travels one ring inward while the toast says it moved.
-5. **Switch back to Board.** The same lead has slid up the list and its heat marker has moved.
+4. **Send a message in the signal panel** such as "Jan se room chahiye, budget 800". The scan line runs, the understood fields appear line by line, then the lead's blip pings and travels one ring inward while the toast says it moved.
+5. **Switch back to Board.** The same lead has slid up the list and its tick meter has lit further.
 
 Everything in this file serves those five beats.

@@ -1,10 +1,62 @@
 # Intent Radar
 
-A small CRM that tells a student-housing sales team which leads to call first. It reads web activity, call notes, WhatsApp messages and CRM stage for each lead and sorts them into High, Medium, Potential and Low intent.
+Intent Radar tells a student-housing sales team which leads to call first. It reads each lead's web activity, call notes, WhatsApp messages and CRM stage, and sorts them into High, Medium, Potential and Low intent with a score and plain-English reasons. Messages are read by Gemini through n8n, every score is recomputed in the browser from the lead's events, and the board and radar update live every 4 seconds.
 
-All data is fake. This is a one-day demo build. See `ARCHITECTURE.md` for the plan and `UI-DESIGN.md` for the visual spec.
+All data is fake. This is a one-day demo build for a product-intern assignment. See `ARCHITECTURE.md` for the plan, `UI-DESIGN.md` for the visual spec and `DEMO.md` for the 3-minute demo script.
 
 Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm packages in the browser. Data lives in Supabase and is read with `fetch` against its REST API.
+
+## Data flow
+
+```
+ Browser (static site on Vercel)
+ ┌───────────────────────────────────────────────────────┐
+ │ board / radar / drawer  ◀── scoring.js (pure, local)   │
+ │        ▲                                               │
+ │        │ GET leads + events every 4s                   │
+ │        │ POST web events, PATCH stage                  │
+ │        ▼                                               │
+ │   ┌──────────┐                                         │
+ │   │ Supabase │ ◀──────────────────────────────┐        │
+ │   └──────────┘                                │        │
+ │        ▲                                      │        │
+ │        │ fallback: page writes the event      │        │
+ │        │ (local keyword reader)               │        │
+ │ signal console ── POST {phone,name,source,text} ──▶ n8n ──▶ Gemini
+ │                                                   │  (reads fields)
+ │                                                   └──▶ saves lead + event
+ └───────────────────────────────────────────────────────┘
+```
+
+## Scoring in one table
+
+| Signal | Points |
+|---|---|
+| Web: viewed a listing / saved a room / viewed price / started enquiry | +5 (listing views capped at 15) / +10 / +10 / +20 |
+| Message: asked about housing | +15 |
+| Message: moving in within 60 days / 61 to 120 days | +20 / +10 |
+| Message: university, city and budget all given | +10 |
+| Message: parent involved / objection / booked elsewhere or not interested | +10 / −5 / −40 |
+| Recency weight on web and message points | 1.0 up to 14 days, 0.5 up to 30, 0 after |
+| Stage points and multiplier: new / applied / offer / deposit paid / visa granted | 0 ×0.6 / 5 ×0.6 / 15 ×1.0 / 30 ×1.0 / 35 ×1.2 |
+| No activity for 21 days or more | −10 |
+
+`score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. A lead who booked elsewhere or is not interested is always Low, and a lead at deposit paid or visa granted who asked about housing in the last 30 days is always High. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
+
+## What I would build next
+
+- Connect the real WhatsApp Business API, call recorder and site tracker instead of the signal console.
+- Store each lead's score and bucket with a history, so a manager can see how intent changed over time.
+- Alert the owner (email or WhatsApp) when a lead turns High.
+- Add authentication and proper row-level security, so each owner sees and edits only their leads.
+- Owner assignment rules (by university, intake or workload) instead of round-robin.
+
+## Limits
+
+- All data is demo data. The 15 leads and their events are invented.
+- Row-level security is deliberately open: anyone with the page can read and write the demo tables.
+- The Supabase publishable key ships in the browser. That is how publishable keys work, and it is safe only because the data is fake and the policies are open by design.
+- The signal console simulates WhatsApp messages, call notes and web events. Nothing here receives real customer messages.
 
 ## What is simulated
 

@@ -73,6 +73,7 @@ Parents often pay, so a message from a parent is a buying signal.
 │  ├─ panel.js         (the signal console at the bottom of the page)
 │  ├─ ui.js            (board rendering and shared helpers)
 │  ├─ drawer.js        (lead detail drawer)
+│  ├─ radar.js         (radar view)
 │  └─ main.js          (startup, polling, wiring)
 ├─ test/scoring.test.mjs   (node --test, no dependencies)
 ├─ test/signal.test.mjs    (fallback reader cases)

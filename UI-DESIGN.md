@@ -23,18 +23,18 @@ These are the habits that make generated interfaces look generated. Treat every 
 **The specificity test.** For every element, ask: could this be pasted into any other SaaS dashboard unchanged? If yes, redo it using this product's own content: leads, intake months, halls, deposits, CAS, visa.
 
 **The accent rule**
-- Lime (`--lime`) appears only on: the High bucket (its label, lit ticks, the row's left edge bar, its numeral and its pipeline segment), the active filter, the primary button, the single highlight block in the page header, the wordmark's "radar", and positive point values.
+- Lime (`--lime`) appears only on: the High bucket (its label, lit ticks, the row's left edge bar, its numeral, its pipeline segment, its radar ring and blips), the active filter and active view, the primary button, the single highlight block in the page header, the wordmark's "radar", the radar sweep, positive point values, and the keyboard focus ring.
 - Red (`--live`) appears only on: the live dot and negative point values (for example −5 objection, −40 booked elsewhere).
 - Buckets are told apart by tone, not hue: High = `--lime`, Medium = `--ink`, Potential = `--muted`, Low = `--dim`.
 - No other hue anywhere. No blue, orange, purple, teal or grey-blue.
 
 **Shape: no pills, no boxes**
-- No `border-radius` above 4px anywhere except the live dot and the ping ring (circles). Buttons are 4px.
+- No `border-radius` above 4px anywhere except circles that are data or signals: the live dot, the ping rings and the radar blips. Buttons are 4px.
 - No bordered or filled box around a data value: no bucket pills, no reason chips, no flag badges, no raised or filled active-filter block. Data is plain text, separated by whitespace and 1px hairlines.
 - No identical rounded cards. The board is a table of rows with hairlines between them.
 
 **Visual**
-- The only gradient is the single ambient glow on `body` (section 4). No gradient on any surface, bar, button, text or border.
+- The only fills that fade are the single ambient glow on `body` (section 4) and the radar sweep's trailing wedge (a flat lime fill at 6% opacity). No gradient on any surface, bar, button, text or border.
 - No box-shadow, no text-shadow, no blur, no glassmorphism, no glow.
 - No sparkle, magic-wand or "AI" icons. No "AI-powered" or "Smart" badges. Nothing in the interface says it was made by a model.
 - No emoji. Draw icons as inline SVG.
@@ -58,7 +58,7 @@ These are the habits that make generated interfaces look generated. Treat every 
 
 **Behaviour**
 - No confetti, no bouncing buttons, no parallax, no cursor trails, no looping decoration.
-- The only looping animations allowed: the live dot pulse, the skeleton shimmer while loading, and the radar sweep. Everything else plays once, in response to a real change.
+- The only looping animations allowed: the live dot pulse, the skeleton shimmer while loading, the radar sweep and the blip glint it causes. Everything else plays once, in response to a real change.
 - No fake "thinking" states. The reading state appears only while a real request is running.
 - No animation that restarts on every poll (see section 8).
 
@@ -122,7 +122,7 @@ Nothing else gets a gradient, glow, shadow or blur.
 - Depth comes from `--bg` / `--bg-2` and 1px `--line` hairlines, never shadows.
 - `::selection { background: var(--lime); color: var(--bg) }`, `scrollbar-color: var(--line) transparent`.
 - Text is `--ink`, `--muted` or `--dim`. `--ink` (15.3:1) and `--muted` (7.4:1) pass 4.5:1 on `--bg`. `--dim` is 4.65:1 on `--bg` and 4.37:1 on `--bg-2`, so use it only for non-critical text (flags, the Low label, separators).
-- Focus ring: 2px `--ink`, 2px offset, on every control.
+- Focus ring: 2px `--lime`, 2px offset, on every interactive element.
 
 **Type.** One Google Fonts stylesheet with preconnect and `display=swap`: Newsreader (weights 300 to 400, roman and italic), Inter (400, 500), JetBrains Mono (400, 500). No other fonts.
 - **Newsreader**, letter-spacing −0.02em: page title, big numerals, lead names, wordmark.
@@ -130,7 +130,7 @@ Nothing else gets a gradient, glow, shadow or blur.
 - **JetBrains Mono**: labels, scores, times, points. Mono labels are uppercase, 11px, letter-spacing 0.08em, `--muted`.
 - `font-variant-numeric: tabular-nums` on every score, count and time.
 
-**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus named exceptions: 12px for inline field errors, 18px for the toast name, 22px for the board score and the drawer's action title, 26px for the wordmark, and in the drawer 14px for field values and timeline titles, 32px for the lead name and 40px for the score. Big numerals drop to 44px below 720px.
+**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus named exceptions: 9px for radar ring labels on phones, 12px for inline field errors, 14px for radar blip names, 18px for the toast name, 22px for the board score and the drawer's action title, 26px for the wordmark, and in the drawer 14px for field values and timeline titles, 32px for the lead name and 40px for the score. Big numerals drop to 44px below 720px.
 
 ## 5. Components
 
@@ -278,31 +278,30 @@ The ping ring is an outline that scales and fades once. It is the only round out
 
 ## 7. The Radar view
 
-An SVG, `viewBox="0 0 800 800"`, scaling to its container, centre `(400, 400)`, sitting on `--bg`.
+The signature screen. A view switch in the page header (mono caps "BOARD" and "RADAR", the active one lime with a 2px underline) swaps the board for the radar. The choice is kept in the URL hash (`#view=radar`, combined with `lead=` when a drawer is open). The pipeline bar, numerals, filters and the signal console stay in place for both views.
 
-**Rings, High at the centre**
+**Stage.** One SVG, `viewBox="0 0 800 800"`, square, at most 760px wide and centred. Text and blips sit in an HTML layer on top, positioned in the same 800-unit space with container units, so they render at real pixel sizes at any width.
 
-| Bucket | Band centre radius | Ring colour |
-|---|---|---|
-| High | 110 | `--lime` |
-| Medium | 200 | `--ink` |
-| Potential | 290 | `--muted` |
-| Low | 365 | `--dim` |
+**Rings**, centred at (400, 400):
 
-- Draw each ring as a thin circle at the outer edge of its band, stroked in its bucket tone at about 35% opacity, so the rings fade from lime at the centre to `--dim` at the edge, with a label on the top axis ("HIGH", "MEDIUM", "POTENTIAL", "LOW") in mono, 11px, letter-spaced. Draw 8 faint spokes in `--line`. The centre carries a small label "BOOKING".
-- **Blip** = a circle, radius 17, ring stroke 1.5px in the bucket tone, fill `--bg`, with the lead's initials in mono 11px in `--ink`. Set `transform-box: fill-box; transform-origin: center` on anything you scale.
-- **Position.** Radius: inside the bucket's band, a higher score sits closer to the centre (map the score range of that bucket onto the band width, about ±40px around the band centre). Angle: spread blips with the golden angle (137.5 degrees) in order of score, offset per bucket. If two blips are closer than 44px, nudge the later one along the ring until clear.
-- **Sweep.** A `.sweep` hairline arm from the centre to the outer ring, rotating over 8 seconds. No gradient. Each blip glints as the sweep passes: give each blip the CSS variable `--angle` (its angle in degrees, clockwise from the top) and use the animation below.
+| Bucket | Ring radius | Stroke | Label (top right of the ring) |
+|---|---|---|---|
+| High | 110 | `--lime` at 40% | HIGH 70+ |
+| Medium | 200 | `--line` | MEDIUM 40-69 |
+| Potential | 290 | `--line` | POTENTIAL 15-39 |
+| Low | 365 | `--line` | LOW 0-14 |
 
-```css
-.blip { opacity: .88; animation: glint 8s linear infinite; animation-delay: calc(var(--angle) / 360 * 8s); }
-@keyframes glint { 0% { opacity: 1; transform: scale(1.25) } 10% { opacity: .88; transform: scale(1) } 100% { opacity: .88; transform: scale(1) } }
-```
+The labels are built from `RULES.buckets`, mono caps 11px (9px on phones). The centre shows the High count in Newsreader 44px, lime, with "READY TO CALL" under it; on radars narrower than 520px the count drops to 20px and the caption is hidden.
 
-- **Hover:** the blip scales to 1.2 and a small label card appears next to it (name, score, top reason). **Click:** opens the same drawer as the Board.
-- **When a signal arrives** for a lead: the blip gets the ping ring. If its bucket changed, it travels to its new position along a straight path in 700ms using `--ease-spring`, and a thin trail line in the bucket tone draws from old to new (`stroke-dashoffset`) and fades over 1.2s. The toast enters as the blip lands.
-- **Selected lead:** its blip gets a permanent second outline ring in lime, and the rest dim to 55% opacity.
-- Never rebuild the SVG on poll. Update blip positions by key.
+**Blips.** One button per lead, keyed by phone: a 6px circle in the bucket tone. Radius maps piecewise-linearly from the score (100 → 64, 70 → 110, 40 → 200, 15 → 290, 0 → 365) and is then held inside the lead's bucket band (6 units in from each ring), so overridden leads (a High under 70, or a booked-elsewhere Low with a high score) still sit in the right ring. The High band starts at 64 rather than at the centre so blips never cover the centre count. The angle is a stable FNV hash of the phone number; a new blip within 14 units of another is nudged 5 degrees at a time.
+
+**Labels and tooltip.** High blips always show the first name in Newsreader 14px beside them (to the left when the blip is in the right fifth of the radar). Other names show on hover or focus, and only High names show on touch screens. Hover or focus also shows one tooltip block (`--bg-2`, 1px `--line`, 4px radius): name, bucket and score, next action. Click or Enter opens the lead drawer.
+
+**Sweep.** A 1px lime line from the centre plus a 30-degree trailing wedge at 6% opacity, rotating once every 8 seconds. Each blip glints (scale 1.6 to 1 and an opacity pulse) as the sweep passes. The glint's `animation-delay` is computed once from the blip's angle against the same clock as the sweep, never per frame.
+
+**Live updates.** The SVG is never rebuilt. On each poll only changed blips move: the blip travels to its new place (transform, 700ms ease-out) while a 1px lime trail draws from the old position to the new and fades over 900ms. A bucket change shows "MEDIUM → HIGH" in lime beside the blip for 3 seconds. A new lead fades in with a lime ping ring. Filters fade non-matching blips to 12%.
+
+**Reduced motion.** The sweep stands still at 30 degrees, blips jump without travel or trail, and nothing glints.
 
 ## 8. Rules that stop the animation from breaking
 
@@ -326,7 +325,7 @@ Phases are the ones in `ARCHITECTURE.md`. Build the effect in the phase listed, 
 | 3 | Drawer slide, timeline draw, breakdown bars, stage rail with phase label, copy-button morph |
 | 4 | Signal ping, bucket-change flash and toast, delta label, "reading message" state, fields-understood lines |
 | 5 | The reading state runs against the real n8n call, with the visible "built-in reader" notice on fallback |
-| 6 | **Radar view**, sweep and glints, blip travel with trail, reduced-motion pass, slop check, final polish |
+| 6 | **Radar view** with view switch, sweep and glints, blip travel with trail and bucket label, lime focus ring, console polish, favicon, reduced-motion pass, slop check |
 
 **If time runs short, cut in this order** (first item first): Radar sweep glints, then blip trails, then the odometer, then timeline draw. Never cut: keyed updates, the tick meter, the bucket-change flash plus toast, the fields-understood lines, and reduced-motion support. Those carry the demo.
 

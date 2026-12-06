@@ -168,6 +168,15 @@ export function createPanel({ onMessage, onWeb }) {
   toggle.addEventListener("click", () => setOpen(!body.classList.contains("console-open")));
 
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && body.classList.contains("console-open") && !e.defaultPrevented) {
+      const inConsole = toggle.closest(".console").contains(document.activeElement);
+      if (inConsole || !body.classList.contains("has-drawer")) {
+        e.preventDefault();
+        setOpen(false);
+        toggle.focus({ preventScroll: true });
+      }
+      return;
+    }
     if (e.key !== "s" && e.key !== "S") return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (TYPING.has(document.activeElement && document.activeElement.tagName) || document.activeElement?.isContentEditable) return;

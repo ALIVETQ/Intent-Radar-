@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#121514">
   <title>Intent Radar</title>
+  <meta name="description" content="Intent Radar ranks student-housing leads by intent from web activity, calls, WhatsApp messages and CRM stage, so the sales team knows who to call first.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23121514'/%3E%3Cg fill='none' stroke='%23D4FF3C' stroke-width='2'%3E%3Ccircle cx='16' cy='16' r='13'/%3E%3Ccircle cx='16' cy='16' r='8.5'/%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..400;1,6..72,300..400&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -33,7 +35,13 @@
           <h1 class="title">Who to call <span class="highlight">first.</span></h1>
           <p class="label meta"><span data-count="All">–</span> leads · <span id="signal-count">–</span> signals</p>
         </div>
-        <p id="live" class="live label"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Live · Syncing</span></p>
+        <div class="head-side">
+          <p id="live" class="live label"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Live · Syncing</span></p>
+          <nav class="views" aria-label="View">
+            <button class="view-option label" type="button" data-view="board" aria-pressed="true">Board</button>
+            <button class="view-option label" type="button" data-view="radar" aria-pressed="false">Radar</button>
+          </nav>
+        </div>
       </header>
 
       <section class="pipeline" aria-label="Pipeline by intent">
@@ -74,15 +82,43 @@
         <ol id="skeleton" class="rows skeleton" aria-hidden="true"></ol>
         <ol id="rows" class="rows"></ol>
 
-        <div id="board-state" class="board-state" hidden>
-          <svg class="state-radar" viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="56" /><circle cx="60" cy="60" r="40" /><circle cx="60" cy="60" r="24" /><circle cx="60" cy="60" r="8" />
-            <path d="M60 4v112M4 60h112" />
+      </section>
+
+      <section id="radar" class="radar-view" aria-label="Radar of leads by intent" hidden>
+        <div id="radar-stage" class="radar">
+          <svg class="radar-svg" viewBox="0 0 800 800" aria-hidden="true">
+            <circle class="ring" cx="400" cy="400" r="365" />
+            <circle class="ring" cx="400" cy="400" r="290" />
+            <circle class="ring" cx="400" cy="400" r="200" />
+            <circle class="ring ring-high" cx="400" cy="400" r="110" />
+            <g class="sweep">
+              <path class="sweep-wedge" d="M400 400 L217.5 83.9 A365 365 0 0 1 400 35 Z" />
+              <line class="sweep-line" x1="400" y1="400" x2="400" y2="35" />
+            </g>
+            <g id="radar-trails"></g>
           </svg>
-          <p id="board-state-text" class="board-state-text" role="status"></p>
-          <button id="board-state-retry" class="button" type="button" data-retry hidden>Retry</button>
+          <div id="radar-labels"></div>
+          <div class="radar-center">
+            <span id="radar-count" class="radar-count">–</span>
+            <span class="label">Ready to call</span>
+          </div>
+          <div id="blips" class="blips"></div>
+          <div id="radar-tip" class="radar-tip" role="tooltip" hidden>
+            <span id="radar-tip-name" class="radar-tip-name"></span>
+            <span id="radar-tip-score" class="radar-tip-score num"></span>
+            <span id="radar-tip-action" class="radar-tip-action"></span>
+          </div>
         </div>
       </section>
+
+      <div id="board-state" class="board-state" hidden>
+        <svg class="state-radar" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="56" /><circle cx="60" cy="60" r="40" /><circle cx="60" cy="60" r="24" /><circle cx="60" cy="60" r="8" />
+          <path d="M60 4v112M4 60h112" />
+        </svg>
+        <p id="board-state-text" class="board-state-text" role="status"></p>
+        <button id="board-state-retry" class="button" type="button" data-retry hidden>Retry</button>
+      </div>
     </main>
   </div>
 

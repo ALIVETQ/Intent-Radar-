@@ -3,6 +3,7 @@ import { scoreLead, messageContributions } from "./scoring.js";
 import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
 import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
+import { createRadar } from "./radar.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
@@ -26,6 +27,9 @@ const stateText = document.getElementById("board-state-text");
 const stateRetry = document.getElementById("board-state-retry");
 
 const board = createBoard(rowsEl);
+const boardSection = document.querySelector(".board");
+const radarSection = document.getElementById("radar");
+const viewButtons = document.querySelectorAll(".view-option");
 const toasts = document.getElementById("toasts");
 const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -58,6 +62,8 @@ const localEvents = new Map();
 
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
+const radar = createRadar(document.getElementById("radar-stage"), { onOpen: (key, from) => openLead(key, from) });
+let view = "board";
 
 function rebuild(now) {
   eventsByPhone = new Map();
@@ -123,6 +129,7 @@ function render(now = new Date()) {
   renderPipeline(pipelineBar, counts);
 
   board.render(items, filter, now);
+  radar.render(items, filter);
   panel.syncLeads(items.map(i => i.lead));
   show(skeletonEl, false);
 
@@ -148,9 +155,37 @@ function findItem(key) {
   return items && items.find(i => i.lead.phone === key);
 }
 
+// The hash holds the view and the open lead, e.g. #view=radar&lead=+919800000001. "+" is kept literally.
+function readHash() {
+  const state = { view: "board", lead: null };
+  for (const part of location.hash.replace(/^#/, "").split("&")) {
+    const [name, value] = part.split("=");
+    if (name === "view" && value === "radar") state.view = "radar";
+    if (name === "lead" && value) state.lead = decodeURIComponent(value);
+  }
+  return state;
+}
+
+function writeHash(next) {
+  const state = { ...readHash(), ...next };
+  const parts = [];
+  if (state.view === "radar") parts.push("view=radar");
+  if (state.lead) parts.push(`lead=${state.lead}`);
+  const hash = parts.length ? `#${parts.join("&")}` : "";
+  if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
+}
+
 function hashKey() {
-  const match = location.hash.match(/^#lead=(.+)$/);
-  return match ? decodeURIComponent(match[1]) : null;
+  return readHash().lead;
+}
+
+function setView(next) {
+  view = next === "radar" ? "radar" : "board";
+  viewButtons.forEach(button => setAttr(button, "aria-pressed", String(button.dataset.view === view)));
+  show(boardSection, view === "board");
+  show(radarSection, view === "radar");
+  if (view === "radar") radar.show(); else radar.hideTip();
+  writeHash({ view });
 }
 
 function rowFor(key) {
@@ -160,7 +195,7 @@ function rowFor(key) {
 function openLead(key, from) {
   const item = findItem(key);
   if (!item) return;
-  if (location.hash !== `#lead=${key}`) history.replaceState(null, "", `#lead=${key}`);
+  writeHash({ lead: key });
   returnFocus = from || rowFor(key);
   app.inert = true;
   setClass(document.body, "has-drawer", true);
@@ -174,7 +209,7 @@ function closeDrawer() {
   drawer.close();
   app.inert = false;
   setClass(document.body, "has-drawer", false);
-  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  writeHash({ lead: null });
   const target = returnFocus && returnFocus.isConnected ? returnFocus : rowFor(key);
   returnFocus = null;
   if (target) target.focus({ preventScroll: true });
@@ -367,8 +402,12 @@ rowsEl.addEventListener("keydown", e => {
   openLead(row.dataset.key, row);
 });
 
+viewButtons.forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+
 window.addEventListener("hashchange", () => {
-  const key = hashKey();
+  const state = readHash();
+  if (state.view !== view) setView(state.view);
+  const key = state.lead;
   if (key && key !== drawer.key) openLead(key);
   else if (!key) closeDrawer();
 });
@@ -379,5 +418,6 @@ document.addEventListener("visibilitychange", () => {
 
 renderSkeleton(skeletonEl);
 show(skeletonEl, true);
+setView(readHash().view);
 setInterval(renderLive, LIVE_TICK_MS);
 load();

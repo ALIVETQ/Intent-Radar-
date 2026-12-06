@@ -203,8 +203,10 @@ async function askWebhook(payload) {
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const body = await res.json();
-    return body && body.ok ? body : null;
+    const raw = await res.json();
+    // n8n's Respond to Webhook node can wrap the object in an array.
+    const body = Array.isArray(raw) ? raw[0] : raw;
+    return body && (body.ok === true || body.ok === "true") ? body : null;
   } catch {
     return null;
   } finally {

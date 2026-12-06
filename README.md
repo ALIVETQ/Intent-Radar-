@@ -51,9 +51,19 @@ The console at the bottom of the page (click it or press **S**) is where the pre
 2. Choose WhatsApp, Call note or Web. For messages, type one or use a "Try:" sample, then press Send (or Enter).
 3. The read-out shows what was understood. The lead's row pings, its score counts to the new value, it moves if its bucket changes, and a toast appears top-right. Click the toast to open the lead.
 
-With `N8N_WEBHOOK_URL` empty, messages are read by the built-in keyword reader (`READ BY: LOCAL RULES`) and the page writes the event to Supabase itself. Once the webhook URL is set (Phase 5), n8n and Gemini read the message and write the event (`READ BY: GEMINI`). If n8n fails or takes more than 10 seconds, the page falls back to the local reader.
+Messages are read by Gemini through n8n (see Live extraction below). If n8n is unavailable, the page reads them with its built-in keyword rules instead.
 
 These are simulated signals. In production, web events would come from the site tracker, call notes from the call recorder and WhatsApp messages from the WhatsApp Business API.
+
+## Live extraction
+
+WhatsApp messages and call notes are read by Gemini through an n8n workflow. `N8N_WEBHOOK_URL` in `js/config.js` points at its production webhook.
+
+- The page posts `{phone, name, source, text}` to the webhook. n8n asks Gemini for the ten fields, saves the lead (if the number is new) and the event in Supabase, and answers `{ok, event_id, fields}`. The page then reloads its data and does not write anything itself. The read-out says `READ BY: GEMINI`.
+- If the webhook fails, answers `ok: false`, or takes more than 10 seconds, the page reads the message with its local keyword rules (`js/signal.js`) and writes the event itself. The read-out says `READ BY: LOCAL RULES (webhook unavailable)`.
+- Set `N8N_WEBHOOK_URL` to `""` to use the local rules only.
+
+Gemini usually answers in 4 to 7 seconds, so the Send button shows "Sending…" for that long. The workflow is described in [n8n/README.md](n8n/README.md), and its export goes there as `intent-radar-intake.json`. No secret keys are stored in this repository: the Gemini key lives in n8n, and Supabase is reached with the publishable key only.
 
 ## Reset demo data
 
@@ -69,7 +79,7 @@ Click any row on the board, or focus it and press Enter, to open that lead's det
 
 - `SUPABASE_URL`: the project URL.
 - `SUPABASE_KEY`: the **publishable** key. It is safe to ship to the browser. Never put the secret or service_role key in this repo.
-- `N8N_WEBHOOK_URL`: empty until Phase 5.
+- `N8N_WEBHOOK_URL`: the n8n production webhook that reads messages with Gemini. Leave it empty to use only the local keyword reader.
 
 ## Deploy to Vercel
 

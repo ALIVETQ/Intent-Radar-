@@ -22,20 +22,61 @@
         </svg>
         <span class="wordmark-text">Intent Radar</span>
       </div>
+
+      <nav class="filters" aria-label="Filter leads by intent">
+        <h2 class="rail-heading">Intent</h2>
+        <ul class="filter-list">
+          <li><button class="filter" type="button" data-filter="All" aria-pressed="true"><span class="filter-label">All leads</span><span class="filter-count num" data-count="All"></span></button></li>
+          <li><button class="filter" type="button" data-filter="High" aria-pressed="false"><span class="dot" data-bucket="High"></span><span class="filter-label">High</span><span class="filter-count num" data-count="High"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Medium" aria-pressed="false"><span class="dot" data-bucket="Medium"></span><span class="filter-label">Medium</span><span class="filter-count num" data-count="Medium"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Potential" aria-pressed="false"><span class="dot" data-bucket="Potential"></span><span class="filter-label">Potential</span><span class="filter-count num" data-count="Potential"></span></button></li>
+          <li><button class="filter" type="button" data-filter="Low" aria-pressed="false"><span class="dot" data-bucket="Low"></span><span class="filter-label">Low</span><span class="filter-count num" data-count="Low"></span></button></li>
+        </ul>
+      </nav>
     </aside>
 
     <main class="main">
-      <p class="count"><span id="lead-count" class="num">–</span> leads · <span id="event-count" class="num">–</span> events</p>
-      <p id="status" class="status" role="status"></p>
-      <div id="load-error" class="load-error" role="alert" hidden>
-        <p id="load-error-text" class="status"></p>
-        <button class="button" type="button" data-retry>Retry</button>
-      </div>
+      <section class="pipeline" aria-label="Pipeline temperature">
+        <div class="pipeline-bar" id="pipeline-bar" role="img" aria-label="Pipeline temperature loading">
+          <span class="segment" data-bucket="Low"></span>
+          <span class="segment" data-bucket="Potential"></span>
+          <span class="segment" data-bucket="Medium"></span>
+          <span class="segment" data-bucket="High"></span>
+        </div>
+        <div class="numerals">
+          <button class="numeral" type="button" data-filter="High" aria-pressed="false"><span class="odometer" data-count="High"></span><span class="numeral-label"><span class="dot" data-bucket="High"></span>High</span></button>
+          <button class="numeral" type="button" data-filter="Medium" aria-pressed="false"><span class="odometer" data-count="Medium"></span><span class="numeral-label"><span class="dot" data-bucket="Medium"></span>Medium</span></button>
+          <button class="numeral" type="button" data-filter="Potential" aria-pressed="false"><span class="odometer" data-count="Potential"></span><span class="numeral-label"><span class="dot" data-bucket="Potential"></span>Potential</span></button>
+          <button class="numeral" type="button" data-filter="Low" aria-pressed="false"><span class="odometer" data-count="Low"></span><span class="numeral-label"><span class="dot" data-bucket="Low"></span>Low</span></button>
+        </div>
+      </section>
+
       <p id="stale" class="stale" role="status" hidden>
         <span id="stale-text"></span>
         <button class="link-button" type="button" data-retry>Retry</button>
       </p>
-      <ol id="lead-list" class="lead-list"></ol>
+
+      <p id="filter-note" class="filter-note" hidden>
+        <span id="filter-note-text"></span>
+        <button class="link-button" type="button" data-filter="All">Show all leads</button>
+      </p>
+
+      <section class="board" aria-label="Leads ranked by intent">
+        <div class="board-head" aria-hidden="true">
+          <span>Intent</span><span>Lead</span><span>Score</span><span>Why</span><span>Last activity</span><span>Next action</span>
+        </div>
+        <ol id="skeleton" class="rows skeleton" aria-hidden="true"></ol>
+        <ol id="rows" class="rows"></ol>
+
+        <div id="board-state" class="board-state" hidden>
+          <svg class="state-radar" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="56" /><circle cx="60" cy="60" r="40" /><circle cx="60" cy="60" r="24" /><circle cx="60" cy="60" r="8" />
+            <path d="M60 4v112M4 60h112" />
+          </svg>
+          <p id="board-state-text" class="board-state-text" role="status"></p>
+          <button id="board-state-retry" class="button" type="button" data-retry hidden>Retry</button>
+        </div>
+      </section>
     </main>
 
     <aside class="drawer" aria-label="Lead detail" hidden></aside>

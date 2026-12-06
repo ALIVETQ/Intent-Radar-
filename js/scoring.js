@@ -1,0 +1,239 @@
+export const RULES = {
+  recency: [
+    { maxDays: 14, weight: 1.0 },
+    { maxDays: 30, weight: 0.5 },
+  ],
+  web: {
+    listing_view: 5,
+    room_saved: 10,
+    price_view: 10,
+    enquiry_started: 20,
+  },
+  listingViewCap: 15,
+  message: {
+    askedHousing: 15,
+    moveInSoonDays: 60,
+    moveInSoon: 20,
+    moveInLaterDays: 120,
+    moveInLater: 10,
+    profileComplete: 10,
+    parent: 10,
+    objection: -5,
+    stopped: -40,
+  },
+  stages: {
+    new:          { points: 0,  multiplier: 0.6 },
+    applied:      { points: 5,  multiplier: 0.6 },
+    offer:        { points: 15, multiplier: 1.0 },
+    deposit_paid: { points: 30, multiplier: 1.0 },
+    visa_granted: { points: 35, multiplier: 1.2 },
+  },
+  goneQuietDays: 21,
+  goneQuietPenalty: -10,
+  overrideWindowDays: 30,
+  buckets: { High: 70, Medium: 40, Potential: 15 },
+};
+
+const DAY_MS = 86_400_000;
+const STOPPED = ["booked_elsewhere", "not_interested"];
+const MESSAGE_SOURCES = ["whatsapp", "call"];
+
+const WEB_LABELS = {
+  listing_view: "Viewed listings",
+  room_saved: "Saved a room",
+  price_view: "Viewed prices",
+  enquiry_started: "Started an enquiry",
+};
+
+const STAGE_LABELS = {
+  applied: "Applied to university",
+  offer: "Has an offer",
+  deposit_paid: "Deposit paid",
+  visa_granted: "Visa granted",
+};
+
+const CONGRATS = {
+  applied: "your application",
+  offer: "your offer",
+  deposit_paid: "your deposit",
+  visa_granted: "your visa",
+};
+
+const ageInDays = (event, now) => (now - new Date(event.created_at)) / DAY_MS;
+
+function recencyWeight(days) {
+  const band = RULES.recency.find(r => days <= r.maxDays);
+  return band ? band.weight : 0;
+}
+
+const round1 = n => Math.round(n * 10) / 10;
+
+function messageContributions(fields) {
+  const m = RULES.message;
+  const out = [];
+  if (fields.asked_housing === true) out.push(["Asked about price or availability", m.askedHousing]);
+  const days = fields.move_in_days;
+  if (days != null && days <= m.moveInSoonDays) out.push([`Moving in within ${m.moveInSoonDays} days`, m.moveInSoon]);
+  else if (days != null && days <= m.moveInLaterDays) out.push([`Moving in within ${m.moveInLaterDays} days`, m.moveInLater]);
+  if (fields.university && fields.city && fields.budget_gbp != null) out.push(["Shared university, city and budget", m.profileComplete]);
+  if (fields.parent === true) out.push(["Parent is involved", m.parent]);
+  if (fields.objection != null) out.push([`Raised an objection: ${fields.objection}`, m.objection]);
+  if (fields.status === "booked_elsewhere") out.push(["Said they booked elsewhere", m.stopped]);
+  if (fields.status === "not_interested") out.push(["Said they are not interested", m.stopped]);
+  return out;
+}
+
+function firstName(lead) {
+  return (lead.name || "").trim().split(/\s+/)[0] || "there";
+}
+
+function nextBestAction(lead, bucket, flags) {
+  const first = firstName(lead);
+  const university = lead.university || "your university";
+  const stage = lead.crm_stage;
+
+  if (flags.includes("stopped / booked elsewhere")) {
+    return {
+      title: "Close the lead, no further outreach",
+      detail: "They said they booked elsewhere or are not interested.",
+      suggestedMessage: null,
+    };
+  }
+  if (bucket === "High") {
+    const opener = CONGRATS[stage] ? `Hi ${first}, congratulations on ${CONGRATS[stage]}!` : `Hi ${first},`;
+    const intake = lead.intake ? `for ${lead.intake}` : "for your move-in";
+    return {
+      title: "Call within 2 hours",
+      detail: "Strong, recent buying signals. Call before they book somewhere else.",
+      suggestedMessage: `${opener} I have rooms near ${university} available ${intake}. Can I call you in the next hour?`,
+    };
+  }
+  if (bucket === "Medium") {
+    return {
+      title: "Send shortlist within 48 hours",
+      detail: "Interested but not committed. Send three options that fit their budget.",
+      suggestedMessage: `Hi ${first}, here are three options near ${university} within your budget. The ones on your list go quickly. Want me to hold one?`,
+    };
+  }
+  if (bucket === "Potential") {
+    return {
+      title: "Nurture and check weekly",
+      detail: "Early interest. Keep in touch with useful information each week.",
+      suggestedMessage: `Hi ${first}, here is a short guide to student housing in London and the key dates to know.`,
+    };
+  }
+  if ((stage === "offer" || stage === "deposit_paid") && flags.includes("gone quiet")) {
+    const start = lead.intake ? `your ${lead.intake} start` : "your start date";
+    return {
+      title: "One last re-engagement",
+      detail: `Reached ${STAGE_LABELS[stage].toLowerCase()} but no activity for ${RULES.goneQuietDays} days or more.`,
+      suggestedMessage: `Hi ${first}, ${start} is close. Still looking for a room? I can send live options today.`,
+    };
+  }
+  return {
+    title: "Stop active selling",
+    detail: "Low intent. Monthly update only.",
+    suggestedMessage: null,
+  };
+}
+
+export function scoreLead(lead, events, now = new Date()) {
+  const nowMs = new Date(now).getTime();
+  const stage = RULES.stages[lead.crm_stage] ? lead.crm_stage : "new";
+  const { points: crmPoints, multiplier } = RULES.stages[stage];
+
+  const totals = new Map();
+  const add = (label, source, points) => {
+    if (points === 0) return;
+    const key = `${source}|${label}`;
+    const entry = totals.get(key) || { label, source, points: 0, count: 0 };
+    entry.points += points;
+    entry.count += 1;
+    totals.set(key, entry);
+  };
+
+  let listingViewSum = 0;
+  let otherBehaviour = 0;
+  let parent = false;
+  let objection = null;
+  let stopped = false;
+  let recentHousingAsk = false;
+  let newest = null;
+
+  for (const event of events) {
+    const days = ageInDays(event, nowMs);
+    const weight = recencyWeight(days);
+    if (!newest || new Date(event.created_at) > new Date(newest)) newest = event.created_at;
+
+    if (event.source === "web" && event.type in RULES.web) {
+      const points = RULES.web[event.type] * weight;
+      if (event.type === "listing_view") listingViewSum += points;
+      else {
+        otherBehaviour += points;
+        add(WEB_LABELS[event.type], "web", points);
+      }
+    }
+
+    if (MESSAGE_SOURCES.includes(event.source)) {
+      const fields = event.fields || {};
+      for (const [label, points] of messageContributions(fields)) {
+        otherBehaviour += points * weight;
+        add(label, event.source, points * weight);
+      }
+      if (fields.parent === true) parent = true;
+      if (fields.objection != null) objection = objection ?? fields.objection;
+      if (STOPPED.includes(fields.status)) stopped = true;
+      if (fields.asked_housing === true && days <= RULES.overrideWindowDays) recentHousingAsk = true;
+    }
+  }
+
+  const listingPoints = Math.min(listingViewSum, RULES.listingViewCap);
+  add(WEB_LABELS.listing_view, "web", listingPoints);
+
+  const behaviour = listingPoints + otherBehaviour;
+  let total = behaviour * multiplier + crmPoints;
+  if (crmPoints) add(STAGE_LABELS[stage], "crm", crmPoints);
+
+  const goneQuiet = newest !== null && ageInDays({ created_at: newest }, nowMs) >= RULES.goneQuietDays;
+  if (goneQuiet) {
+    total += RULES.goneQuietPenalty;
+    add(`No activity for ${RULES.goneQuietDays}+ days`, "timing", RULES.goneQuietPenalty);
+  }
+
+  const score = Math.min(100, Math.max(0, Math.round(total)));
+
+  const flags = [];
+  if (parent) flags.push("parent involved");
+  if (objection) flags.push(/price|expens|cost|afford|budget/i.test(objection) ? "price objection" : "objection");
+  if (goneQuiet) flags.push("gone quiet");
+  if (stopped) flags.push("stopped / booked elsewhere");
+
+  let bucket;
+  const t = RULES.buckets;
+  if (stopped) bucket = "Low";
+  else if ((stage === "visa_granted" || stage === "deposit_paid") && recentHousingAsk) bucket = "High";
+  else if (score >= t.High) bucket = "High";
+  else if (score >= t.Medium) bucket = "Medium";
+  else if (score >= t.Potential) bucket = "Potential";
+  else bucket = "Low";
+
+  // Sorted by size of effect, so a -40 "booked elsewhere" outranks small positives when explaining a Low.
+  const reasons = [...totals.values()]
+    .map(r => ({
+      label: r.count > 1 && r.source !== "crm" && r.label !== WEB_LABELS.listing_view ? `${r.label} ×${r.count}` : r.label,
+      points: round1(r.points),
+      source: r.source,
+    }))
+    .sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || b.points - a.points);
+
+  return {
+    score,
+    bucket,
+    stage,
+    multiplier,
+    reasons,
+    flags,
+    lastActivityAt: newest,
+    nextAction: nextBestAction(lead, bucket, flags),
+  };
+}

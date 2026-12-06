@@ -1,0 +1,310 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { scoreLead, RULES } from "../js/scoring.js";
+
+const NOW = new Date("2026-12-06T12:00:00Z");
+const DAY = 86_400_000;
+const at = daysAgo => new Date(NOW.getTime() - daysAgo * DAY).toISOString();
+
+const EMPTY_FIELDS = {
+  asked_housing: false, move_in_days: null, university: null, city: null, budget_gbp: null,
+  parent: false, objection: null, status: "active", intake: null, visa_status: null,
+};
+
+const web = (type, daysAgo = 0) => ({ source: "web", type, created_at: at(daysAgo), fields: {} });
+const msg = (fields, daysAgo = 0, source = "whatsapp") => ({
+  source, type: source === "call" ? "call_note" : "message", created_at: at(daysAgo),
+  fields: { ...EMPTY_FIELDS, ...fields },
+});
+// A CRM event scores nothing; it only keeps "gone quiet" from firing when older events are under test.
+const touch = (daysAgo = 0) => ({ source: "crm", type: "stage_change", created_at: at(daysAgo), fields: { stage: "offer" } });
+
+const lead = (crm_stage = "offer", extra = {}) => ({
+  name: "Karan Malhotra", phone: "+919800000004", university: "University of Westminster",
+  intake: "Jan 2027", crm_stage, ...extra,
+});
+
+const score = (stage, events) => scoreLead(lead(stage), events, NOW);
+// Stage "offer" has multiplier 1.0 and 15 CRM points, so behaviour points read straight off the score.
+const behaviour = events => score("offer", [touch(), ...events]).score - 15;
+
+describe("recency weights", () => {
+  test("full weight up to 14 days", () => {
+    assert.equal(behaviour([web("price_view", 0)]), 10);
+    assert.equal(behaviour([web("price_view", 14)]), 10);
+  });
+  test("half weight from 14 to 30 days", () => {
+    assert.equal(behaviour([web("price_view", 14.5)]), 5);
+    assert.equal(behaviour([web("price_view", 30)]), 5);
+  });
+  test("no weight after 30 days", () => {
+    assert.equal(behaviour([web("price_view", 30.5)]), 0);
+  });
+  test("applies to a whole message event", () => {
+    const r = score("offer", [touch(), msg({ asked_housing: true, move_in_days: 30 }, 20)]);
+    assert.equal(r.score, Math.round(15 + (15 + 20) * 0.5));
+  });
+});
+
+describe("web points", () => {
+  test("each type", () => {
+    assert.equal(behaviour([web("listing_view")]), 5);
+    assert.equal(behaviour([web("room_saved")]), 10);
+    assert.equal(behaviour([web("price_view")]), 10);
+    assert.equal(behaviour([web("enquiry_started")]), 20);
+  });
+  test("unknown web types score nothing", () => {
+    assert.equal(behaviour([web("page_scroll")]), 0);
+  });
+  test("listing views are capped at 15", () => {
+    assert.equal(behaviour([web("listing_view"), web("listing_view")]), 10);
+    assert.equal(behaviour([web("listing_view"), web("listing_view"), web("listing_view")]), 15);
+    assert.equal(behaviour(Array.from({ length: 6 }, () => web("listing_view"))), 15);
+  });
+  test("the cap applies to the weighted sum", () => {
+    const old = Array.from({ length: 4 }, () => web("listing_view", 20));
+    assert.equal(behaviour(old), 10);
+    assert.equal(behaviour([...old, web("listing_view"), web("listing_view")]), 15);
+  });
+  test("the cap does not limit other web points", () => {
+    const views = Array.from({ length: 5 }, () => web("listing_view"));
+    assert.equal(behaviour([...views, web("room_saved"), web("enquiry_started")]), 45);
+  });
+});
+
+describe("message points", () => {
+  test("asked about housing", () => {
+    assert.equal(behaviour([msg({ asked_housing: true })]), 15);
+  });
+  test("move-in bands", () => {
+    assert.equal(behaviour([msg({ move_in_days: 0 })]), 20);
+    assert.equal(behaviour([msg({ move_in_days: 60 })]), 20);
+    assert.equal(behaviour([msg({ move_in_days: 61 })]), 10);
+    assert.equal(behaviour([msg({ move_in_days: 120 })]), 10);
+    assert.equal(behaviour([msg({ move_in_days: 121 })]), 0);
+    assert.equal(behaviour([msg({ move_in_days: null })]), 0);
+  });
+  test("university, city and budget all present", () => {
+    const full = { university: "UCL", city: "London", budget_gbp: 1000 };
+    assert.equal(behaviour([msg(full)]), 10);
+    assert.equal(behaviour([msg({ ...full, budget_gbp: null })]), 0);
+    assert.equal(behaviour([msg({ ...full, city: null })]), 0);
+    assert.equal(behaviour([msg({ ...full, university: null })]), 0);
+  });
+  test("parent involved", () => {
+    const r = score("offer", [msg({ parent: true })]);
+    assert.equal(r.score, 25);
+    assert.ok(r.flags.includes("parent involved"));
+  });
+  test("objection costs 5 and raises a flag", () => {
+    const price = score("offer", [msg({ asked_housing: true, objection: "price too high" })]);
+    assert.equal(price.score, 15 + 15 - 5);
+    assert.ok(price.flags.includes("price objection"));
+    const other = score("offer", [msg({ asked_housing: true, objection: "wants to see the room first" })]);
+    assert.ok(other.flags.includes("objection"));
+    assert.ok(!other.flags.includes("price objection"));
+  });
+  test("booked elsewhere and not interested cost 40", () => {
+    const base = [web("enquiry_started"), web("room_saved"), web("price_view"), web("listing_view"), web("listing_view"), web("listing_view")];
+    assert.equal(score("offer", base).score, 70);
+    assert.equal(score("offer", [...base, msg({ status: "booked_elsewhere" })]).score, 30);
+    assert.equal(score("offer", [...base, msg({ status: "not_interested" })]).score, 30);
+  });
+  test("call notes score the same as WhatsApp messages", () => {
+    const fields = { asked_housing: true, move_in_days: 40, parent: true };
+    assert.equal(behaviour([msg(fields, 0, "call")]), behaviour([msg(fields, 0, "whatsapp")]));
+  });
+  test("each message event is scored separately", () => {
+    assert.equal(behaviour([msg({ asked_housing: true }), msg({ asked_housing: true })]), 30);
+  });
+});
+
+describe("CRM points and stage multipliers", () => {
+  const fifty = [web("enquiry_started"), web("room_saved"), web("price_view"), web("room_saved")];
+  const cases = {
+    new: [0, 0.6], applied: [5, 0.6], offer: [15, 1.0], deposit_paid: [30, 1.0], visa_granted: [35, 1.2],
+  };
+  for (const [stage, [points, multiplier]] of Object.entries(cases)) {
+    test(`${stage}: ${points} points, ×${multiplier}`, () => {
+      const r = score(stage, fifty);
+      assert.equal(r.score, Math.round(50 * multiplier + points));
+      assert.equal(r.multiplier, multiplier);
+      assert.equal(r.stage, stage);
+    });
+  }
+  test("CRM points are not multiplied or decayed", () => {
+    assert.equal(score("visa_granted", [touch()]).score, 35);
+  });
+  test("a missing stage is treated as new", () => {
+    assert.equal(score(null, fifty).score, 30);
+  });
+});
+
+describe("gone quiet", () => {
+  test("newest event 21 days old costs 10 and raises a flag", () => {
+    const r = score("deposit_paid", [web("price_view", 21)]);
+    assert.equal(r.score, 30 + 5 - 10);
+    assert.ok(r.flags.includes("gone quiet"));
+  });
+  test("newest event under 21 days old is not quiet", () => {
+    const r = score("deposit_paid", [web("price_view", 20.9)]);
+    assert.equal(r.score, 35);
+    assert.ok(!r.flags.includes("gone quiet"));
+  });
+  test("judged on the newest event of any source", () => {
+    const r = score("deposit_paid", [web("price_view", 40), touch(2)]);
+    assert.ok(!r.flags.includes("gone quiet"));
+  });
+});
+
+describe("clamp", () => {
+  test("never above 100", () => {
+    const hot = [web("enquiry_started"), web("room_saved"), web("price_view"), msg({ asked_housing: true, move_in_days: 10, parent: true })];
+    assert.equal(score("visa_granted", hot).score, 100);
+  });
+  test("never below 0", () => {
+    assert.equal(score("new", [msg({ status: "not_interested" })]).score, 0);
+  });
+});
+
+describe("buckets", () => {
+  test("70 is High", () => {
+    const r = score("offer", [web("enquiry_started"), web("room_saved"), web("price_view"), web("listing_view"), web("listing_view"), web("listing_view")]);
+    assert.deepEqual([r.score, r.bucket], [70, "High"]);
+  });
+  test("65 is Medium", () => {
+    const r = score("offer", [web("enquiry_started"), web("room_saved"), web("price_view"), web("listing_view"), web("listing_view")]);
+    assert.deepEqual([r.score, r.bucket], [65, "Medium"]);
+  });
+  test("40 is Medium", () => {
+    const r = score("offer", [web("room_saved"), web("price_view"), web("listing_view")]);
+    assert.deepEqual([r.score, r.bucket], [40, "Medium"]);
+  });
+  test("35 is Potential", () => {
+    const r = score("offer", [web("enquiry_started")]);
+    assert.deepEqual([r.score, r.bucket], [35, "Potential"]);
+  });
+  test("15 is Potential", () => {
+    const r = score("new", [web("room_saved"), web("price_view"), web("listing_view")]);
+    assert.deepEqual([r.score, r.bucket], [15, "Potential"]);
+  });
+  test("12 is Low", () => {
+    const r = score("new", [web("enquiry_started")]);
+    assert.deepEqual([r.score, r.bucket], [12, "Low"]);
+  });
+});
+
+describe("visa / deposit override", () => {
+  const ask = daysAgo => msg({ asked_housing: true }, daysAgo);
+  test("visa granted and asked about housing within 30 days is High", () => {
+    const r = score("visa_granted", [ask(30), touch()]);
+    assert.ok(r.score < RULES.buckets.High);
+    assert.equal(r.bucket, "High");
+  });
+  test("deposit paid and asked about housing within 30 days is High", () => {
+    const r = score("deposit_paid", [ask(5)]);
+    assert.ok(r.score < RULES.buckets.High);
+    assert.equal(r.bucket, "High");
+  });
+  test("a housing question older than 30 days does not trigger it", () => {
+    assert.notEqual(score("visa_granted", [ask(31), touch()]).bucket, "High");
+  });
+  test("it does not apply at the offer stage", () => {
+    assert.notEqual(score("offer", [ask(5)]).bucket, "High");
+  });
+  test("a booked-elsewhere message beats the override", () => {
+    assert.equal(score("visa_granted", [ask(5), msg({ status: "booked_elsewhere" }, 1)]).bucket, "Low");
+  });
+});
+
+describe("the three Low cases", () => {
+  const strong = [web("enquiry_started"), web("room_saved"), web("price_view"), msg({ asked_housing: true, move_in_days: 20 })];
+  test("booked elsewhere is Low whatever the score", () => {
+    const r = score("visa_granted", [...strong, msg({ status: "booked_elsewhere" })]);
+    assert.ok(r.score >= RULES.buckets.High);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+    assert.equal(r.nextAction.title, "Close the lead, no further outreach");
+    assert.equal(r.nextAction.suggestedMessage, null);
+  });
+  test("not interested is Low", () => {
+    const r = score("applied", [...strong, msg({ status: "not_interested" })]);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+  });
+  test("a stale lead is Low", () => {
+    const r = score("offer", [web("listing_view", 45), msg({ asked_housing: true, move_in_days: 60 }, 40)]);
+    assert.equal(r.score, 5);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("gone quiet"));
+  });
+});
+
+describe("next best action", () => {
+  test("High: call within 2 hours, congratulates on the stage", () => {
+    const r = score("visa_granted", [msg({ asked_housing: true })]);
+    assert.equal(r.nextAction.title, "Call within 2 hours");
+    assert.equal(r.nextAction.suggestedMessage,
+      "Hi Karan, congratulations on your visa! I have rooms near University of Westminster available for Jan 2027. Can I call you in the next hour?");
+    assert.match(score("deposit_paid", [msg({ asked_housing: true })]).nextAction.suggestedMessage, /congratulations on your deposit!/);
+  });
+  test("Medium: send shortlist", () => {
+    const r = score("offer", [web("room_saved"), web("price_view"), web("listing_view")]);
+    assert.equal(r.nextAction.title, "Send shortlist within 48 hours");
+    assert.equal(r.nextAction.suggestedMessage,
+      "Hi Karan, here are three options near University of Westminster within your budget. The ones on your list go quickly. Want me to hold one?");
+  });
+  test("Potential: nurture weekly", () => {
+    const r = score("offer", [web("enquiry_started")]);
+    assert.equal(r.nextAction.title, "Nurture and check weekly");
+    assert.equal(r.nextAction.suggestedMessage,
+      "Hi Karan, here is a short guide to student housing in London and the key dates to know.");
+  });
+  test("Low and quiet at the offer stage: one last re-engagement", () => {
+    const r = score("offer", [web("listing_view", 40)]);
+    assert.equal(r.bucket, "Low");
+    assert.equal(r.nextAction.title, "One last re-engagement");
+    assert.equal(r.nextAction.suggestedMessage,
+      "Hi Karan, your Jan 2027 start is close. Still looking for a room? I can send live options today.");
+  });
+  test("Low at the new stage: stop active selling", () => {
+    const newLow = score("new", [web("listing_view", 40)]);
+    assert.equal(newLow.bucket, "Low");
+    assert.equal(newLow.nextAction.title, "Stop active selling");
+    assert.equal(newLow.nextAction.suggestedMessage, null);
+  });
+  test("falls back to 'there' without a name", () => {
+    const r = scoreLead(lead("offer", { name: null }), [web("enquiry_started")], NOW);
+    assert.match(r.nextAction.suggestedMessage, /^Hi there,/);
+  });
+});
+
+describe("output shape and reasons", () => {
+  test("returns every field from section 7", () => {
+    const r = score("offer", [web("price_view", 3)]);
+    for (const key of ["score", "bucket", "stage", "reasons", "flags", "lastActivityAt", "nextAction"]) {
+      assert.ok(key in r, key);
+    }
+    assert.equal(r.lastActivityAt, at(3));
+    assert.deepEqual(Object.keys(r.nextAction).sort(), ["detail", "suggestedMessage", "title"]);
+  });
+  test("lists every contribution in plain English, largest first", () => {
+    const r = score("visa_granted", [web("listing_view"), msg({ asked_housing: true, move_in_days: 30, parent: true, objection: "price too high" })]);
+    assert.deepEqual(r.reasons.map(x => [x.label, x.points, x.source]), [
+      ["Visa granted", 35, "crm"],
+      ["Moving in within 60 days", 20, "whatsapp"],
+      ["Asked about price or availability", 15, "whatsapp"],
+      ["Parent is involved", 10, "whatsapp"],
+      ["Viewed listings", 5, "web"],
+      ["Raised an objection: price too high", -5, "whatsapp"],
+    ]);
+  });
+  test("a large penalty ranks above small gains", () => {
+    const r = score("offer", [web("listing_view"), msg({ status: "booked_elsewhere" })]);
+    assert.equal(r.reasons[0].label, "Said they booked elsewhere");
+  });
+  test("a lead with no events", () => {
+    const r = score("new", []);
+    assert.deepEqual([r.score, r.bucket, r.lastActivityAt, r.flags], [0, "Low", null, []]);
+  });
+});

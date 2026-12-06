@@ -32,6 +32,17 @@ Then open http://localhost:8000.
 
 The page should list 15 leads and show 69 events. If it says it could not reach the database, check your connection and press Retry.
 
+## Run the tests
+
+The scoring rules in `js/scoring.js` have tests that use Node's built-in runner. They need no install and no dependencies. You need Node 22.12 or newer, which loads the ES module files without a `package.json`.
+
+```
+node --test
+```
+
+- `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
+- `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
+
 ## Configuration
 
 `js/config.js` holds three values:

@@ -84,9 +84,68 @@
         </div>
       </section>
     </main>
-
-    <aside class="drawer" aria-label="Lead detail" hidden></aside>
   </div>
+
+  <div id="scrim" class="scrim" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-name" hidden>
+    <button id="d-close" class="drawer-close" type="button" aria-label="Close lead details">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>
+    </button>
+
+    <header class="d-section d-head">
+      <div class="d-id">
+        <h2 id="d-name" class="d-name"></h2>
+        <p id="d-sub" class="d-sub"></p>
+        <p class="d-contact"><span id="d-phone" class="num"></span><span id="d-owner"></span></p>
+      </div>
+      <div class="d-scorebox">
+        <span id="d-bucket" class="bucket-label"></span>
+        <span id="d-score" class="d-score num"></span>
+        <span id="d-ticks"></span>
+      </div>
+    </header>
+
+    <section class="d-section" aria-labelledby="d-action-h">
+      <h3 id="d-action-h" class="label">Next best action</h3>
+      <p id="d-action-title" class="d-action-title"></p>
+      <p id="d-action-detail" class="d-muted"></p>
+      <p id="d-message" class="d-message"></p>
+      <button id="d-copy" class="button copy-button" type="button">
+        <svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
+        <span id="d-copy-label">Copy message</span>
+      </button>
+    </section>
+
+    <section class="d-section" aria-labelledby="d-stage-h">
+      <div class="d-section-head">
+        <h3 id="d-stage-h" class="label">Stage</h3>
+        <span id="d-phase" class="label d-phase"></span>
+      </div>
+      <ol id="d-rail" class="stage-rail"></ol>
+      <p id="d-stage-note" class="note d-note" role="status" hidden></p>
+    </section>
+
+    <section class="d-section" aria-labelledby="d-why-h">
+      <h3 id="d-why-h" class="label">Why this score</h3>
+      <ol id="d-breakdown" class="breakdown"></ol>
+      <div class="breakdown-total">
+        <span class="label">Total</span>
+        <span id="d-total" class="num"></span>
+      </div>
+      <p id="d-total-note" class="d-muted d-small" hidden></p>
+    </section>
+
+    <section class="d-section" aria-labelledby="d-fields-h">
+      <h3 id="d-fields-h" class="label">What was understood</h3>
+      <p id="d-fields-source" class="d-muted d-small"></p>
+      <dl id="d-fields" class="fields"></dl>
+    </section>
+
+    <section class="d-section" aria-labelledby="d-timeline-h">
+      <h3 id="d-timeline-h" class="label">Timeline</h3>
+      <ol id="d-timeline" class="timeline"></ol>
+    </section>
+  </aside>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

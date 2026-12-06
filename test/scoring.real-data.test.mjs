@@ -64,6 +64,11 @@ test("real Supabase data reproduces the section 8 buckets", async t => {
   for (const { result } of results) counts[result.bucket] += 1;
   assert.deepEqual(counts, { High: 4, Medium: 3, Potential: 4, Low: 4 });
 
+  for (const { lead, result } of results) {
+    const sum = result.breakdown.reduce((t, l) => t + l.points, 0);
+    assert.ok(Math.abs(sum - result.rawTotal) < 0.2, `${lead.name} breakdown adds to ${sum}, raw total ${result.rawTotal}`);
+  }
+
   const byName = Object.fromEntries(results.map(r => [r.lead.name, r.result]));
   assert.equal(byName["Arjun Kapoor"].nextAction.title, "One last re-engagement");
   assert.ok(byName["Arjun Kapoor"].flags.includes("gone quiet"));

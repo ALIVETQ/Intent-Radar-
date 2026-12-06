@@ -43,6 +43,10 @@ node --test
 - `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
+## Linking to a lead
+
+Click any row on the board, or focus it and press Enter, to open that lead's detail drawer. The address bar updates to something like `http://localhost:3000/#lead=+919800000004`. Reloading the page, or sharing that link, opens the same lead.
+
 ## Configuration
 
 `js/config.js` holds three values:

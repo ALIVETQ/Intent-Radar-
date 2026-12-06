@@ -130,10 +130,11 @@ function nextBestAction(lead, bucket, flags) {
       suggestedMessage: `Hi ${first}, ${start} is close. Still looking for a room? I can send live options today.`,
     };
   }
+  const intake = lead.intake ? ` for ${lead.intake}` : "";
   return {
     title: "Stop active selling",
     detail: "Low intent. Monthly update only.",
-    suggestedMessage: null,
+    suggestedMessage: `Hi ${first}, a short monthly note: rooms near ${university}${intake} are still open if your plans change. No need to reply.`,
   };
 }
 
@@ -218,13 +219,27 @@ export function scoreLead(lead, events, now = new Date()) {
   else bucket = "Low";
 
   // Sorted by size of effect, so a -40 "booked elsewhere" outranks small positives when explaining a Low.
-  const reasons = [...totals.values()]
-    .map(r => ({
-      label: r.count > 1 && r.source !== "crm" && r.label !== WEB_LABELS.listing_view ? `${r.label} ×${r.count}` : r.label,
-      points: round1(r.points),
-      source: r.source,
-    }))
-    .sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || b.points - a.points);
+  const bySize = (a, b) => Math.abs(b.points) - Math.abs(a.points) || b.points - a.points;
+  const lines = [...totals.entries()].map(([key, r]) => ({
+    key,
+    label: r.count > 1 && r.source !== "crm" && r.label !== WEB_LABELS.listing_view ? `${r.label} ×${r.count}` : r.label,
+    points: round1(r.points),
+    source: r.source,
+  }));
+  const reasons = lines.map(({ label, points, source }) => ({ label, points, source })).sort(bySize);
+
+  // Every line here sums to rawTotal, so the drawer can show the arithmetic behind the score.
+  const breakdown = lines
+    .filter(l => l.source !== "crm" && l.source !== "timing")
+    .map(l => ({ ...l, kind: "behaviour" }))
+    .sort(bySize);
+  if (multiplier !== 1 && behaviour !== 0) {
+    breakdown.push({ key: "multiplier", label: `Stage multiplier ×${multiplier}`, points: round1(behaviour * (multiplier - 1)), source: "crm", kind: "multiplier" });
+  }
+  for (const l of lines) {
+    if (l.source === "crm") breakdown.push({ ...l, kind: "crm" });
+    if (l.source === "timing") breakdown.push({ ...l, kind: "penalty" });
+  }
 
   return {
     score,
@@ -232,6 +247,8 @@ export function scoreLead(lead, events, now = new Date()) {
     stage,
     multiplier,
     reasons,
+    breakdown,
+    rawTotal: round1(total),
     flags,
     lastActivityAt: newest,
     nextAction: nextBestAction(lead, bucket, flags),

@@ -1,11 +1,13 @@
-import { getLeads, getEvents } from "./db.js";
+import { getLeads, getEvents, setStage, addEvent } from "./db.js";
 import { scoreLead } from "./scoring.js";
-import { BUCKETS, createBoard, renderPipeline, renderSkeleton, odometer } from "./ui.js";
+import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer } from "./ui.js";
+import { createDrawer } from "./drawer.js";
 
 const POLL_MS = 4000;
 const LIVE_TICK_MS = 1000;
 const BUCKET_RANK = Object.fromEntries(BUCKETS.map((b, i) => [b, i]));
 
+const app = document.querySelector(".app");
 const live = document.getElementById("live");
 const liveText = document.getElementById("live-text");
 const signalCount = document.getElementById("signal-count");
@@ -43,15 +45,29 @@ let lastGoodAt = null;
 let pollTimer = null;
 let failing = false;
 let signals = 0;
+let rawLeads = [];
+let rawEvents = [];
+let eventsByPhone = new Map();
+let returnFocus = null;
+const pendingStages = new Map();
 
-function rank(leads, events, now) {
-  const byPhone = new Map();
-  for (const event of events) {
-    if (!byPhone.has(event.lead_phone)) byPhone.set(event.lead_phone, []);
-    byPhone.get(event.lead_phone).push(event);
+const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
+
+function rebuild(now) {
+  eventsByPhone = new Map();
+  for (const event of rawEvents) {
+    if (!eventsByPhone.has(event.lead_phone)) eventsByPhone.set(event.lead_phone, []);
+    eventsByPhone.get(event.lead_phone).push(event);
   }
+  const leads = rawLeads.map(lead =>
+    pendingStages.has(lead.phone) ? { ...lead, crm_stage: pendingStages.get(lead.phone) } : lead);
+  items = rank(leads, now);
+  signals = rawEvents.length;
+}
+
+function rank(leads, now) {
   return leads
-    .map(lead => ({ lead, result: scoreLead(lead, byPhone.get(lead.phone) || [], now) }))
+    .map(lead => ({ lead, result: scoreLead(lead, eventsByPhone.get(lead.phone) || [], now) }))
     .sort((a, b) =>
       BUCKET_RANK[a.result.bucket] - BUCKET_RANK[b.result.bucket] ||
       b.result.score - a.result.score ||
@@ -113,6 +129,87 @@ function render(now = new Date()) {
   if (items.length === 0) showBoardState("empty", "No leads yet. Leads appear here as soon as they are added to the database.");
   else if (shown === 0) showBoardState("empty", `No ${filter} leads right now.`);
   else showBoardState(null);
+
+  if (drawer.key) {
+    const item = findItem(drawer.key);
+    if (item) drawer.update(item, eventsByPhone.get(drawer.key) || [], now);
+    else closeDrawer();
+  }
+}
+
+function findItem(key) {
+  return items && items.find(i => i.lead.phone === key);
+}
+
+function hashKey() {
+  const match = location.hash.match(/^#lead=(.+)$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+function rowFor(key) {
+  return [...rowsEl.children].find(row => row.dataset.key === key) || null;
+}
+
+function openLead(key, from) {
+  const item = findItem(key);
+  if (!item) return;
+  if (location.hash !== `#lead=${key}`) history.replaceState(null, "", `#lead=${key}`);
+  returnFocus = from || rowFor(key);
+  app.inert = true;
+  setClass(document.body, "has-drawer", true);
+  drawer.open(key, item, eventsByPhone.get(key) || [], new Date());
+}
+
+function closeDrawer() {
+  if (!drawer.key) return;
+  const key = drawer.key;
+  drawer.close();
+  app.inert = false;
+  setClass(document.body, "has-drawer", false);
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  const target = returnFocus && returnFocus.isConnected ? returnFocus : rowFor(key);
+  returnFocus = null;
+  if (target) target.focus({ preventScroll: true });
+}
+
+async function changeStage(key, stage) {
+  const item = findItem(key);
+  if (!item) return;
+  const name = item.lead.name || key;
+  const label = STAGE_NAMES[stage];
+  latestLoad += 1;
+  pendingStages.set(key, stage);
+  drawer.setStageBusy(true);
+  drawer.showStageNote("");
+  rebuild(new Date());
+  render();
+
+  try {
+    await setStage(key, stage);
+  } catch (err) {
+    pendingStages.delete(key);
+    rebuild(new Date());
+    render();
+    drawer.showStageNote(`Could not move ${name} to ${label} (${err.message}). The stage is unchanged.`);
+    drawer.setStageBusy(false);
+    load();
+    return;
+  }
+
+  const lead = rawLeads.find(l => l.phone === key);
+  if (lead) lead.crm_stage = stage;
+  pendingStages.delete(key);
+  try {
+    await addEvent({ lead_phone: key, source: "crm", type: "stage_change", text: `Stage moved to ${label}`, fields: { stage } });
+  } catch (err) {
+    drawer.showStageNote(`Stage saved, but the timeline entry could not be written (${err.message}).`);
+  }
+  drawer.setStageBusy(false);
+  await load();
+  const saved = rawLeads.find(l => l.phone === key);
+  if (saved && saved.crm_stage !== stage && !failing) {
+    drawer.showStageNote(`The database did not accept the move to ${label}. The stage is unchanged.`);
+  }
 }
 
 function setFilter(next) {
@@ -149,13 +246,16 @@ async function load() {
     const [leads, events] = await Promise.all([getLeads(), getEvents()]);
     if (id !== latestLoad) return;
     const now = new Date();
-    items = rank(leads, events, now);
-    signals = events.length;
+    rawLeads = leads;
+    rawEvents = events;
+    rebuild(now);
+    const first = !lastGoodAt;
     lastGoodAt = now;
     failing = false;
     show(staleBox, false);
     render(now);
     renderLive();
+    if (first && hashKey()) openLead(hashKey());
   } catch (err) {
     if (id !== latestLoad) return;
     showFailure(err);
@@ -167,6 +267,25 @@ document.addEventListener("click", e => {
   const filterButton = e.target.closest("button[data-filter]");
   if (filterButton) setFilter(filterButton.dataset.filter);
   if (e.target.closest("[data-retry]")) load();
+});
+
+rowsEl.addEventListener("click", e => {
+  const row = e.target.closest(".row");
+  if (row) openLead(row.dataset.key, row);
+});
+
+rowsEl.addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const row = e.target.closest(".row");
+  if (!row || e.target !== row) return;
+  e.preventDefault();
+  openLead(row.dataset.key, row);
+});
+
+window.addEventListener("hashchange", () => {
+  const key = hashKey();
+  if (key && key !== drawer.key) openLead(key);
+  else if (!key) closeDrawer();
 });
 
 document.addEventListener("visibilitychange", () => {

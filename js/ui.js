@@ -7,7 +7,7 @@ const TICKS = 24;
 const TICK_STAGGER_MS = 12;
 const TICK_MS = 160;
 
-const STAGE_NAMES = {
+export const STAGE_NAMES = {
   new: "New",
   applied: "Applied",
   offer: "Offer",
@@ -15,14 +15,14 @@ const STAGE_NAMES = {
   visa_granted: "Visa granted",
 };
 
-function el(tag, className, text) {
+export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
 }
 
-function setText(node, text) {
+export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
@@ -75,19 +75,50 @@ export function relativeTime(iso, now) {
   return `${Math.floor(minutes / 1440)}d ago`;
 }
 
-function formatPoints(points) {
+export function formatPoints(points) {
   if (points > 0) return `+${points}`;
   if (points < 0) return `−${Math.abs(points)}`;
   return "0";
 }
 
-function subLine(lead) {
+export function subLine(lead) {
   return [lead.course || "Course not given", lead.university || "University not chosen"].join(" · ");
+}
+
+export function createTicks() {
+  const wrap = el("span", "ticks");
+  wrap.setAttribute("aria-hidden", "true");
+  const ticks = Array.from({ length: TICKS }, (_, k) => {
+    const tick = el("span", "tick");
+    tick.style.setProperty("--k", k);
+    return tick;
+  });
+  wrap.append(...ticks);
+  return { wrap, ticks };
+}
+
+export const litTicks = score => Math.round(score / 100 * TICKS);
+
+export function setTicks(ticks, lit) {
+  ticks.forEach((tick, k) => {
+    const on = k < lit;
+    if (tick.classList.contains("is-on") !== on) tick.classList.toggle("is-on", on);
+  });
+}
+
+export function lightTicks(holder, ticks, lit) {
+  if (REDUCED) { setTicks(ticks, lit); return; }
+  holder.classList.add("is-lighting");
+  setTicks(ticks, lit);
+  setTimeout(() => holder.classList.remove("is-lighting"), TICKS * TICK_STAGGER_MS + TICK_MS);
 }
 
 function createRow(key) {
   const row = el("li", "row");
   row.dataset.key = key;
+  row.tabIndex = 0;
+  row.setAttribute("role", "button");
+  row.setAttribute("aria-haspopup", "dialog");
 
   const name = el("span", "name");
   const sub = el("span", "sub");
@@ -97,14 +128,7 @@ function createRow(key) {
 
   const bucket = el("span", "bucket-label");
   const score = el("span", "score num");
-  const ticks = el("span", "ticks");
-  ticks.setAttribute("aria-hidden", "true");
-  const tickEls = Array.from({ length: TICKS }, (_, k) => {
-    const tick = el("span", "tick");
-    tick.style.setProperty("--k", k);
-    return tick;
-  });
-  ticks.append(...tickEls);
+  const { wrap: ticks, ticks: tickEls } = createTicks();
   const scoreline = el("span", "scoreline");
   scoreline.append(score, ticks);
   const intentCell = el("div", "cell-intent");
@@ -134,19 +158,6 @@ function createRow(key) {
   };
 }
 
-function setTicks(entry, lit) {
-  entry.lit = lit;
-  entry.refs.tickEls.forEach((tick, k) => {
-    const on = k < lit;
-    if (tick.classList.contains("is-on") !== on) tick.classList.toggle("is-on", on);
-  });
-}
-
-function lightTicks(entry, lit) {
-  entry.row.classList.add("is-lighting");
-  setTicks(entry, lit);
-  setTimeout(() => entry.row.classList.remove("is-lighting"), TICKS * TICK_STAGGER_MS + TICK_MS);
-}
 
 function updateRow(entry, { lead, result }, now, animate) {
   const { row, refs, sig } = entry;
@@ -158,7 +169,9 @@ function updateRow(entry, { lead, result }, now, animate) {
   }
 
   setText(refs.name, lead.name || lead.phone);
-  setText(refs.sub, subLine(lead));
+  const sub = subLine(lead);
+  setText(refs.sub, sub);
+  if (refs.sub.title !== sub) refs.sub.title = sub;
   setText(refs.flags, result.flags.join(" · "));
 
   if (sig.score !== result.score) {
@@ -186,6 +199,10 @@ function updateRow(entry, { lead, result }, now, animate) {
   setText(refs.activity, relativeTime(result.lastActivityAt, now));
   setText(refs.owner, lead.owner || "Unassigned");
   setText(refs.actionTitle, result.nextAction.title);
+  if (refs.actionTitle.title !== result.nextAction.title) refs.actionTitle.title = result.nextAction.title;
+
+  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}. Open details`;
+  if (row.getAttribute("aria-label") !== label) row.setAttribute("aria-label", label);
 }
 
 function playEnter(row, index) {
@@ -231,16 +248,15 @@ export function createBoard(container) {
       if (rendered) flip(container, place); else place();
     }
 
-    const litFor = entry => Math.round(entry.sig.score / 100 * TICKS);
-    if (REDUCED) {
-      for (const entry of entries.values()) setTicks(entry, litFor(entry));
-    } else {
-      void container.offsetWidth;
-      for (const entry of entries.values()) {
-        const lit = litFor(entry);
-        if (added.includes(entry)) lightTicks(entry, lit);
-        else if (entry.lit !== lit) setTicks(entry, lit);
-      }
+    if (!REDUCED) void container.offsetWidth;
+    for (const entry of entries.values()) {
+      const lit = litTicks(entry.sig.score);
+      if (entry.lit === lit) continue;
+      entry.lit = lit;
+      if (added.includes(entry)) lightTicks(entry.row, entry.refs.tickEls, lit);
+      else setTicks(entry.refs.tickEls, lit);
+    }
+    if (!REDUCED) {
       if (!rendered) {
         let i = 0;
         for (const row of container.children) if (!row.hidden) playEnter(row, i++);

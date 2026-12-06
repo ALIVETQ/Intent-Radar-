@@ -130,7 +130,7 @@ Nothing else gets a gradient, glow, shadow or blur.
 - **JetBrains Mono**: labels, scores, times, points. Mono labels are uppercase, 11px, letter-spacing 0.08em, `--muted`.
 - `font-variant-numeric: tabular-nums` on every score, count and time.
 
-**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus two named exceptions: 22px for the mono score and 26px for the wordmark. Big numerals drop to 44px below 720px.
+**Type scale:** 11 / 13 / 15 / 20 / 44 / 72, plus named exceptions: 22px for the board score and the drawer's action title, 26px for the wordmark, and in the drawer 14px for field values and timeline titles, 32px for the lead name and 40px for the score. Big numerals drop to 44px below 720px.
 
 ## 5. Components
 
@@ -163,9 +163,18 @@ Board widths (container queries on the board, so the rail never squeezes it):
 
 **Source icons** (inline SVG, 1.5px stroke, 16px, `--muted`): web is a cursor, call is a handset, WhatsApp is a speech bubble with a tail (do not copy any logo), CRM is a tag.
 
-**Stage rail** (in the drawer header). Five nodes joined by a hairline: new, applied, offer, deposit, visa. Nodes up to the current stage are filled `--ink`; the current node is lime. Beside it a phase label in mono caps: "BROWSING", "COMMITTING" or "SCRAMBLING", with the multiplier ("×1.2"). No pill around it.
+**Stage rail** (in the drawer). Five stages on a horizontal 1px `--dim` line: New, Applied, Offer, Deposit paid, Visa granted. Each stage is a 10px square marker (radius 0), filled lime up to and including the current stage and hollow (1px `--muted` outline) after it, with its name under it. Above the rail a mono caps phase label, plain text: BROWSING (new, applied), COMMITTING (offer, deposit paid) or SCRAMBLING (visa granted), followed by the multiplier ("· ×1.2"). Each stage is a button that moves the lead to that stage.
 
-**Buttons.** Primary: lime fill, `--bg` text, 4px radius, Inter 13px 500. Secondary actions are underlined text links in `--ink`.
+**Buttons.** Primary: lime fill, `--bg` text, 4px radius, Inter 13px 500. Secondary actions are underlined text links in `--ink`. (The Phase 3 brief asked for 6px on "Copy message"; it stays 4px to keep the 4px cap. Change `--r` if the owner prefers 6px.)
+
+**Lead detail drawer.** 440px wide (full width below 720px), `--bg-2` with a 1px `--line` left edge, over a scrim of `rgba(18,21,20,0.72)`. Closes with the X button, Esc or a scrim click. The URL hash mirrors the open lead (`#lead=+919800000001`). Focus moves into the drawer, Tab is trapped inside it, and focus returns to the row on close. Sections, separated by hairlines:
+1. Header: name (Newsreader 32px), "course · university · intake" (13px `--muted`), phone in mono and owner; on the right the bucket label, the score in mono 40px and the 24-tick meter.
+2. Next best action: title in Newsreader 22px, one line of why in `--muted`, the suggested message as plain text with a 1px left rule, and the lime "Copy message" button ("Copied" for 1.5s). The Close action has no message and no button.
+3. Stage rail (above).
+4. Why this score: one line per `scoreLead().breakdown` entry, label left and points right in mono (lime or `--live`), with a 3px bar under it scaled to the largest line. A hairline, then TOTAL with the clamped score, and a one-line note when the total was clamped or the gone-quiet −10 applied.
+5. What was understood: a two-column list from the latest WhatsApp message or call note. Keys in mono caps 11px `--muted`, values in Inter 14px. Null fields are left out.
+6. Timeline: newest first. Mono caps source label, the event title in Inter 14px with any message text in 13px `--muted` under it, relative time on the right in mono (the full timestamp in a title). A 1px `--line` runs down the left with a 6px square node per event: lime if under 24 hours old, `--dim` otherwise.
+While the drawer is open, every poll patches it by key: the score tweens, ticks toggle, new timeline events slide in at the top with a 1.2s lime hairline flash, breakdown lines update or insert by key. It never re-renders or re-slides.
 
 **Toast.** Bottom-left of main, `--bg-2` background, 1px `--line` border, 4px radius, a small dot in the bucket tone: "Karan Malhotra moved Medium to High". Stays 4 seconds, `aria-live="polite"`.
 

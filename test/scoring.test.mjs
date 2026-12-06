@@ -271,7 +271,8 @@ describe("next best action", () => {
     const newLow = score("new", [web("listing_view", 40)]);
     assert.equal(newLow.bucket, "Low");
     assert.equal(newLow.nextAction.title, "Stop active selling");
-    assert.equal(newLow.nextAction.suggestedMessage, null);
+    assert.equal(newLow.nextAction.suggestedMessage,
+      "Hi Karan, a short monthly note: rooms near University of Westminster for Jan 2027 are still open if your plans change. No need to reply.");
   });
   test("falls back to 'there' without a name", () => {
     const r = scoreLead(lead("offer", { name: null }), [web("enquiry_started")], NOW);
@@ -306,5 +307,48 @@ describe("output shape and reasons", () => {
   test("a lead with no events", () => {
     const r = score("new", []);
     assert.deepEqual([r.score, r.bucket, r.lastActivityAt, r.flags], [0, "Low", null, []]);
+  });
+});
+
+describe("breakdown", () => {
+  const sum = r => r.breakdown.reduce((t, l) => t + l.points, 0);
+
+  test("lines add up to the raw total and the score is the clamped total", () => {
+    const cases = [
+      score("visa_granted", [web("enquiry_started"), web("room_saved"), msg({ asked_housing: true, move_in_days: 10, parent: true })]),
+      score("new", [web("listing_view"), web("price_view"), web("listing_view", 20)]),
+      score("offer", [web("listing_view", 40), msg({ objection: "price too high" }, 25)]),
+      score("applied", [msg({ status: "not_interested" })]),
+    ];
+    for (const r of cases) {
+      assert.ok(Math.abs(sum(r) - r.rawTotal) < 0.2, `${sum(r)} vs ${r.rawTotal}`);
+      assert.equal(r.score, Math.min(100, Math.max(0, Math.round(r.rawTotal))));
+    }
+  });
+  test("shows the stage multiplier as its own line", () => {
+    const r = score("visa_granted", [web("enquiry_started")]);
+    const line = r.breakdown.find(l => l.key === "multiplier");
+    assert.deepEqual([line.label, line.points, line.kind], ["Stage multiplier ×1.2", 4, "multiplier"]);
+    const low = score("new", [web("enquiry_started")]);
+    assert.equal(low.breakdown.find(l => l.key === "multiplier").points, -8);
+    assert.equal(score("offer", [web("enquiry_started")]).breakdown.find(l => l.key === "multiplier"), undefined);
+  });
+  test("orders behaviour, then multiplier, then stage points, then penalties", () => {
+    const r = score("visa_granted", [web("price_view", 25), web("listing_view", 25)]);
+    assert.deepEqual(r.breakdown.map(l => l.kind), ["behaviour", "behaviour", "multiplier", "crm", "penalty"]);
+    assert.equal(r.breakdown.at(-1).points, -10);
+  });
+  test("keys are unique and stable across repeated events", () => {
+    const one = score("offer", [touch(), web("room_saved")]);
+    const two = score("offer", [touch(), web("room_saved"), web("room_saved")]);
+    const key = l => l.key;
+    assert.equal(new Set(two.breakdown.map(key)).size, two.breakdown.length);
+    assert.deepEqual(one.breakdown.map(key), two.breakdown.map(key));
+    assert.equal(two.breakdown[0].label, "Saved a room ×2");
+  });
+  test("does not change reasons, score or bucket", () => {
+    const r = score("visa_granted", [web("listing_view"), msg({ asked_housing: true, move_in_days: 30, parent: true, objection: "price too high" })]);
+    assert.equal(r.reasons.length, 6);
+    assert.deepEqual([r.score, r.bucket], [Math.round(35 + 45 * 1.2), "High"]);
   });
 });

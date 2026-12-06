@@ -70,7 +70,8 @@ Parents often pay, so a message from a parent is a buying signal.
 │  ├─ db.js            (all Supabase REST calls)
 │  ├─ scoring.js       (the rulebook, pure functions)
 │  ├─ signals.js       (send text to n8n, local fallback reader)
-│  ├─ ui.js            (rendering)
+│  ├─ ui.js            (board rendering and shared helpers)
+│  ├─ drawer.js        (lead detail drawer)
 │  └─ main.js          (startup, polling, wiring)
 ├─ test/scoring.test.mjs   (node --test, no dependencies)
 ├─ supabase/
@@ -242,7 +243,7 @@ Show the **top 3 reasons** on the board and the full breakdown in the detail vie
 | Medium | Send shortlist within 48 hours | "Hi {first}, here are three options near {university} within your budget. The ones on your list go quickly. Want me to hold one?" |
 | Potential | Nurture and check weekly | "Hi {first}, here is a short guide to student housing in London and the key dates to know." |
 | Low and stage is `offer` or `deposit_paid` and flag "gone quiet" | One last re-engagement | "Hi {first}, your {intake} start is close. Still looking for a room? I can send live options today." |
-| Low (other) | Stop active selling | No message. Monthly update only. |
+| Low (other) | Stop active selling | "Hi {first}, a short monthly note: rooms near {university} for {intake} are still open if your plans change. No need to reply." Monthly update only. |
 | Flag "stopped / booked elsewhere" | Close the lead, no further outreach | No message. |
 
 Use the lead's first name; fall back to "there". Use `{university}` from the lead record.

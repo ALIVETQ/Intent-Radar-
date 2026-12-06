@@ -1,0 +1,52 @@
+# Intent Radar
+
+A small CRM that tells a student-housing sales team which leads to call first. It reads web activity, call notes, WhatsApp messages and CRM stage for each lead and sorts them into High, Medium, Potential and Low intent.
+
+All data is fake. This is a one-day demo build. See `ARCHITECTURE.md` for the plan and `UI-DESIGN.md` for the visual spec.
+
+Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm packages in the browser. Data lives in Supabase and is read with `fetch` against its REST API.
+
+## What is simulated
+
+Web events, call notes and WhatsApp messages are typed in by the presenter. In production they would come from the site tracker, the call recorder and the WhatsApp Business API.
+
+## Run locally
+
+The JavaScript uses ES modules, so the page must be served over `http://`. Opening `index.html` directly from disk (`file://`) will not work: the browser blocks module scripts there.
+
+From the project folder, start any static server. With Node installed:
+
+```
+npx serve .
+```
+
+Then open the address it prints (usually http://localhost:3000).
+
+Without Node, Python works too:
+
+```
+python -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+The page should list 15 leads and show 69 events. If it says it could not reach the database, check your connection and press Retry.
+
+## Configuration
+
+`js/config.js` holds three values:
+
+- `SUPABASE_URL`: the project URL.
+- `SUPABASE_KEY`: the **publishable** key. It is safe to ship to the browser. Never put the secret or service_role key in this repo.
+- `N8N_WEBHOOK_URL`: empty until Phase 5.
+
+## Deploy to Vercel
+
+The site is static, so Vercel serves the files as they are.
+
+1. Sign in at https://vercel.com with GitHub.
+2. Choose **Add New → Project** and import the `Intent-Radar-` repository. If it is not listed, use **Adjust GitHub App Permissions** to give Vercel access to it.
+3. On the configure screen set **Framework Preset** to **Other**. Leave Build Command and Output Directory empty, and Root Directory as `./`.
+4. Press **Deploy**.
+
+After that, every push to `main` redeploys automatically. Open the deployment URL and check that it shows 15 leads and 69 events.

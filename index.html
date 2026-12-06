@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A0F16">
+  <title>Intent Radar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="wordmark">
+        <svg class="wordmark-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path class="arc arc-outer" d="M3 15a9 9 0 0 1 18 0" />
+          <path class="arc" d="M6.5 15a5.5 5.5 0 0 1 11 0" />
+          <path class="arc" d="M10 15a2 2 0 0 1 4 0" />
+          <circle cx="12" cy="15" r="1.4" />
+        </svg>
+        <span class="wordmark-text">Intent Radar</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <p class="count"><span id="lead-count" class="num">–</span> leads · <span id="event-count" class="num">–</span> events</p>
+      <p id="status" class="status" role="status"></p>
+      <button id="retry" class="button" type="button" hidden>Retry</button>
+      <ol id="lead-list" class="lead-list"></ol>
+    </main>
+
+    <aside class="drawer" aria-label="Lead detail" hidden></aside>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

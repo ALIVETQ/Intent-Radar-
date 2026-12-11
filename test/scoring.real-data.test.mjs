@@ -8,7 +8,7 @@ const EXPECTED = {
   "Aarav Nair":      [100, "High"],
   "Priya Deshmukh":  [95,  "High"],
   "Vikram Singh":    [80,  "High"],
-  "Zoya Khan":       [77,  "High"],
+  "Zoya Khan":       [83,  "High"],
   "Karan Malhotra":  [68,  "Medium"],
   "Meera Joshi":     [60,  "Medium"],
   "Sneha Kulkarni":  [41,  "Medium"],

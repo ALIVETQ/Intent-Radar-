@@ -12,10 +12,14 @@ export const RULES = {
   listingViewCap: 15,
   message: {
     askedHousing: 15,
-    moveInSoonDays: 60,
-    moveInSoon: 20,
-    moveInLaterDays: 120,
-    moveInLater: 10,
+    // The first tier whose maxDays covers move_in_days applies; nothing after 120 days.
+    moveInTiers: [
+      { maxDays: 7, points: 35 },
+      { maxDays: 14, points: 30 },
+      { maxDays: 30, points: 25 },
+      { maxDays: 60, points: 20 },
+      { maxDays: 120, points: 10 },
+    ],
     profileComplete: 10,
     parent: 10,
     objection: -5,
@@ -31,6 +35,8 @@ export const RULES = {
   goneQuietDays: 21,
   goneQuietPenalty: -10,
   overrideWindowDays: 30,
+  urgentMoveInDays: 14,
+  urgentWindowDays: 7,
   buckets: { High: 70, Medium: 40, Potential: 15 },
 };
 
@@ -75,8 +81,8 @@ export function messageContributions(fields) {
   const push = (label, points, keys) => out.push({ label, points, fields: keys });
   if (fields.asked_housing === true) push("Asked about price or availability", m.askedHousing, ["asked_housing"]);
   const days = fields.move_in_days;
-  if (days != null && days <= m.moveInSoonDays) push(`Moving in within ${m.moveInSoonDays} days`, m.moveInSoon, ["move_in_days"]);
-  else if (days != null && days <= m.moveInLaterDays) push(`Moving in within ${m.moveInLaterDays} days`, m.moveInLater, ["move_in_days"]);
+  const tier = days == null ? null : m.moveInTiers.find(t => days <= t.maxDays);
+  if (tier) push(`Moving in within ${tier.maxDays} days`, tier.points, ["move_in_days"]);
   if (fields.university && fields.city && fields.budget_gbp != null) push("Shared university, city and budget", m.profileComplete, ["university", "city", "budget_gbp"]);
   if (fields.parent === true) push("Parent is involved", m.parent, ["parent"]);
   if (fields.objection != null) push(`Raised an objection: ${fields.objection}`, m.objection, ["objection"]);
@@ -161,6 +167,7 @@ export function scoreLead(lead, events, now = new Date()) {
   let objection = null;
   let stopped = false;
   let recentHousingAsk = false;
+  let urgentMoveIn = false;
   let newest = null;
 
   for (const event of events) {
@@ -187,6 +194,8 @@ export function scoreLead(lead, events, now = new Date()) {
       if (fields.objection != null) objection = objection ?? fields.objection;
       if (STOPPED.includes(fields.status)) stopped = true;
       if (fields.asked_housing === true && days <= RULES.overrideWindowDays) recentHousingAsk = true;
+      if (fields.asked_housing === true && fields.move_in_days != null
+        && fields.move_in_days <= RULES.urgentMoveInDays && days <= RULES.urgentWindowDays) urgentMoveIn = true;
     }
   }
 
@@ -209,11 +218,13 @@ export function scoreLead(lead, events, now = new Date()) {
   if (parent) flags.push("parent involved");
   if (objection) flags.push(/price|expens|cost|afford|budget/i.test(objection) ? "price objection" : "objection");
   if (goneQuiet) flags.push("gone quiet");
+  if (urgentMoveIn) flags.push("urgent move-in");
   if (stopped) flags.push("stopped / booked elsewhere");
 
   let bucket;
   const t = RULES.buckets;
   if (stopped) bucket = "Low";
+  else if (urgentMoveIn) bucket = "High";
   else if ((stage === "visa_granted" || stage === "deposit_paid") && recentHousingAsk) bucket = "High";
   else if (score >= t.High) bucket = "High";
   else if (score >= t.Medium) bucket = "Medium";

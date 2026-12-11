@@ -34,14 +34,14 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
 |---|---|
 | Web: viewed a listing / saved a room / viewed price / started enquiry | +5 (listing views capped at 15) / +10 / +10 / +20 |
 | Message: asked about housing | +15 |
-| Message: moving in within 60 days / 61 to 120 days | +20 / +10 |
+| Message: moving in within 7 / 14 / 30 / 60 / 120 days | +35 / +30 / +25 / +20 / +10 (nothing after 120 days) |
 | Message: university, city and budget all given | +10 |
 | Message: parent involved / objection / booked elsewhere or not interested | +10 / −5 / −40 |
 | Recency weight on web and message points | 1.0 up to 14 days, 0.5 up to 30, 0 after |
 | Stage points and multiplier: new / applied / offer / deposit paid / visa granted | 0 ×0.6 / 5 ×0.6 / 15 ×1.0 / 30 ×1.0 / 35 ×1.2 |
 | No activity for 21 days or more | −10 |
 
-`score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. A lead who booked elsewhere or is not interested is always Low, and a lead at deposit paid or visa granted who asked about housing in the last 30 days is always High. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
+`score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket without changing the score, in this order: a lead who booked elsewhere or is not interested is always Low; a lead who asked about housing in the last 7 days and needs to move in within 14 days is High ("urgent move-in"); and a lead at deposit paid or visa granted who asked about housing in the last 30 days is High. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
 
 ## What I would build next
 

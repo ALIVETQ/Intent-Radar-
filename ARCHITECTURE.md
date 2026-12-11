@@ -191,7 +191,10 @@ Implement this in `scoring.js` as written. Do not add rules. Keep every number i
 | condition | points |
 |---|---|
 | `asked_housing` is true | +15 |
-| `move_in_days` ≤ 60 | +20 |
+| `move_in_days` ≤ 7 | +35 |
+| `move_in_days` 8 to 14 | +30 |
+| `move_in_days` 15 to 30 | +25 |
+| `move_in_days` 31 to 60 | +20 |
 | `move_in_days` 61 to 120 | +10 |
 | `move_in_days` over 120 or null | 0 |
 | `university`, `city` and `budget_gbp` are all present | +10 |
@@ -221,8 +224,11 @@ score     = clamp(round(total), 0, 100)
 **Bucket, applied in this order**
 
 1. If any event has `fields.status` of `booked_elsewhere` or `not_interested` → **Low**.
-2. Else if stage is `visa_granted` or `deposit_paid` **and** any message event within the last 30 days has `asked_housing` true → **High** (override).
-3. Else score ≥ 70 → **High**; ≥ 40 → **Medium**; ≥ 15 → **Potential**; otherwise **Low**.
+2. Else if any message or call event from the last 7 days has `asked_housing` true **and** `move_in_days` of 14 or less → **High** (urgent move-in override, flag "urgent move-in"). This lets a brand-new lead who needs a room now reach High, even though the ×0.6 multiplier keeps their score low.
+3. Else if stage is `visa_granted` or `deposit_paid` **and** any message event within the last 30 days has `asked_housing` true → **High** (override).
+4. Else score ≥ 70 → **High**; ≥ 40 → **Medium**; ≥ 15 → **Potential**; otherwise **Low**.
+
+The overrides change the bucket only. The score stays the number the formula gives.
 
 **Output shape of `scoreLead(lead, events, now)`**
 
@@ -260,7 +266,7 @@ Scores below are what the rulebook gives **when the seed was loaded within about
 | Aarav Nair | visa_granted | 100 | High |
 | Priya Deshmukh | deposit_paid | 95 | High |
 | Vikram Singh | offer | 80 | High |
-| Zoya Khan | visa_granted | 77 | High |
+| Zoya Khan | visa_granted | 83 | High |
 | Karan Malhotra | offer | 68 | Medium |
 | Meera Joshi | offer | 60 | Medium |
 | Sneha Kulkarni | applied | 41 | Medium |

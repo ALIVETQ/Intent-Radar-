@@ -7,7 +7,7 @@ The numbers below assume the seed data was just loaded. Gemini can read a messag
 ## (a) The board and the pipeline bar (30 s)
 
 1. Point at the lime bar and the four big numbers under it.
-2. Point at the first rows: Aarav Nair 100, Priya Deshmukh 95, Vikram Singh 80, Zoya Khan 77.
+2. Point at the first rows: Aarav Nair 100, Priya Deshmukh 95, Vikram Singh 80, Zoya Khan 83.
 
 Say: "Every lead is scored from what they did on the site, what they said on WhatsApp or a call, and where they are in the CRM. 4 are ready to call now, 3 need a shortlist, 4 are worth nurturing and 4 are cold. Each row tells the agent why, and what to do next."
 
@@ -42,7 +42,7 @@ Say: "Gemini turned a casual message into fields, and the score moved on its own
 
 1. Lead: **Zoya Khan**. Click **Try: booked elsewhere**: "Thanks but I've already booked a place elsewhere."
 2. Press **Send**.
-3. Watch her blip travel from the High ring to the outer Low ring with a lime trail, and the label **HIGH → LOW**. The toast says **score 77 → 29**, Low. The centre count drops from 4 to 3.
+3. Watch her blip travel from the High ring to the outer Low ring with a lime trail, and the label **HIGH → LOW**. The toast says **score 83 → 35**, Low. The centre count drops from 4 to 3.
 
 Say: "Losing a lead matters too. She drops out of the call list immediately, so nobody wastes a call."
 

@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { scoreLead, RULES } from "../js/scoring.js";
+import { scoreLead, messageContributions, RULES } from "../js/scoring.js";
 
 const NOW = new Date("2026-12-06T12:00:00Z");
 const DAY = 86_400_000;
@@ -42,7 +42,7 @@ describe("recency weights", () => {
   });
   test("applies to a whole message event", () => {
     const r = score("offer", [touch(), msg({ asked_housing: true, move_in_days: 30 }, 20)]);
-    assert.equal(r.score, Math.round(15 + (15 + 20) * 0.5));
+    assert.equal(r.score, Math.round(15 + (15 + 25) * 0.5));
   });
 });
 
@@ -77,7 +77,7 @@ describe("message points", () => {
     assert.equal(behaviour([msg({ asked_housing: true })]), 15);
   });
   test("move-in bands", () => {
-    assert.equal(behaviour([msg({ move_in_days: 0 })]), 20);
+    assert.equal(behaviour([msg({ move_in_days: 0 })]), 35);
     assert.equal(behaviour([msg({ move_in_days: 60 })]), 20);
     assert.equal(behaviour([msg({ move_in_days: 61 })]), 10);
     assert.equal(behaviour([msg({ move_in_days: 120 })]), 10);
@@ -293,7 +293,7 @@ describe("output shape and reasons", () => {
     const r = score("visa_granted", [web("listing_view"), msg({ asked_housing: true, move_in_days: 30, parent: true, objection: "price too high" })]);
     assert.deepEqual(r.reasons.map(x => [x.label, x.points, x.source]), [
       ["Visa granted", 35, "crm"],
-      ["Moving in within 60 days", 20, "whatsapp"],
+      ["Moving in within 30 days", 25, "whatsapp"],
       ["Asked about price or availability", 15, "whatsapp"],
       ["Parent is involved", 10, "whatsapp"],
       ["Viewed listings", 5, "web"],
@@ -349,6 +349,52 @@ describe("breakdown", () => {
   test("does not change reasons, score or bucket", () => {
     const r = score("visa_granted", [web("listing_view"), msg({ asked_housing: true, move_in_days: 30, parent: true, objection: "price too high" })]);
     assert.equal(r.reasons.length, 6);
-    assert.deepEqual([r.score, r.bucket], [Math.round(35 + 45 * 1.2), "High"]);
+    assert.deepEqual([r.score, r.bucket], [Math.round(35 + 50 * 1.2), "High"]);
+  });
+});
+
+describe("move-in tiers", () => {
+  const moveInPoints = days => {
+    const part = messageContributions({ move_in_days: days }).find(p => p.fields.includes("move_in_days"));
+    return part ? part.points : null;
+  };
+  test("each tier gives its points and nothing after 120 days", () => {
+    assert.deepEqual([7, 14, 30, 60, 120, 121].map(moveInPoints), [35, 30, 25, 20, 10, null]);
+    assert.equal(moveInPoints(null), null);
+  });
+  test("the label names the tier", () => {
+    assert.equal(messageContributions({ move_in_days: 9 })[0].label, "Moving in within 14 days");
+  });
+});
+
+describe("urgent move-in override", () => {
+  const urgent = { asked_housing: true, move_in_days: 7 };
+  test("a new lead asking for a room within a week is High", () => {
+    const r = score("new", [msg(urgent, 2 / 24)]);
+    assert.ok(r.score < RULES.buckets.High);
+    assert.equal(r.bucket, "High");
+    assert.ok(r.flags.includes("urgent move-in"));
+    assert.equal(r.nextAction.title, "Call within 2 hours");
+  });
+  test("the same message 20 days ago is not High", () => {
+    const r = score("new", [msg(urgent, 20)]);
+    assert.notEqual(r.bucket, "High");
+    assert.ok(!r.flags.includes("urgent move-in"));
+  });
+  test("a later booked-elsewhere message keeps the lead Low", () => {
+    const r = score("new", [msg(urgent, 2 / 24), msg({ status: "booked_elsewhere" }, 1 / 24)]);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+  });
+  test("it needs a housing question, and a move-in of 14 days or less", () => {
+    assert.notEqual(score("new", [msg({ asked_housing: false, move_in_days: 7 }, 1)]).bucket, "High");
+    assert.notEqual(score("new", [msg({ asked_housing: true, move_in_days: 15 }, 1)]).bucket, "High");
+    assert.equal(score("new", [msg({ asked_housing: true, move_in_days: 14 }, 7)]).bucket, "High");
+    assert.notEqual(score("new", [msg({ asked_housing: true, move_in_days: 14 }, 7.5)]).bucket, "High");
+  });
+  test("the score itself is unchanged and the breakdown still adds up", () => {
+    const r = score("new", [msg(urgent, 2 / 24)]);
+    assert.equal(r.score, Math.round((15 + 35) * 0.6));
+    assert.ok(Math.abs(r.breakdown.reduce((t, l) => t + l.points, 0) - r.rawTotal) < 0.2);
   });
 });

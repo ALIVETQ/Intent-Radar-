@@ -107,8 +107,8 @@ describe("message points", () => {
   test("booked elsewhere and not interested cost 40", () => {
     const base = [web("enquiry_started"), web("room_saved"), web("price_view"), web("listing_view"), web("listing_view"), web("listing_view")];
     assert.equal(score("offer", base).score, 70);
-    assert.equal(score("offer", [...base, msg({ status: "booked_elsewhere" })]).score, 30);
-    assert.equal(score("offer", [...base, msg({ status: "not_interested" })]).score, 30);
+    assert.equal(score("offer", [...base, msg({ status: "booked_elsewhere" })]).rawTotal, 30);
+    assert.equal(score("offer", [...base, msg({ status: "not_interested" })]).rawTotal, 30);
   });
   test("call notes score the same as WhatsApp messages", () => {
     const fields = { asked_housing: true, move_in_days: 40, parent: true };
@@ -221,7 +221,8 @@ describe("the three Low cases", () => {
   const strong = [web("enquiry_started"), web("room_saved"), web("price_view"), msg({ asked_housing: true, move_in_days: 20 })];
   test("booked elsewhere is Low whatever the score", () => {
     const r = score("visa_granted", [...strong, msg({ status: "booked_elsewhere" })]);
-    assert.ok(r.score >= RULES.buckets.High);
+    assert.ok(r.rawTotal >= RULES.buckets.High);
+    assert.equal(r.score, 0);
     assert.equal(r.bucket, "Low");
     assert.ok(r.flags.includes("stopped / booked elsewhere"));
     assert.equal(r.nextAction.title, "Close the lead, no further outreach");
@@ -395,6 +396,19 @@ describe("urgent move-in override", () => {
   test("the score itself is unchanged and the breakdown still adds up", () => {
     const r = score("new", [msg(urgent, 2 / 24)]);
     assert.equal(r.score, Math.round((15 + 35) * 0.6));
+    assert.ok(Math.abs(r.breakdown.reduce((t, l) => t + l.points, 0) - r.rawTotal) < 0.2);
+  });
+});
+
+describe("stopped leads", () => {
+  test("many enquiries plus a booked-elsewhere message score 0 and stay Low", () => {
+    const enquiries = Array.from({ length: 6 }, () => web("enquiry_started"));
+    const r = score("visa_granted", [...enquiries, msg({ asked_housing: true, move_in_days: 7 }, 1), msg({ status: "booked_elsewhere" })]);
+    assert.ok(r.rawTotal > 100);
+    assert.equal(r.score, 0);
+    assert.equal(r.bucket, "Low");
+    const override = r.breakdown.find(l => l.kind === "override");
+    assert.deepEqual([override.label, override.points], ["Booked elsewhere or not interested, score set to 0", 0]);
     assert.ok(Math.abs(r.breakdown.reduce((t, l) => t + l.points, 0) - r.rawTotal) < 0.2);
   });
 });

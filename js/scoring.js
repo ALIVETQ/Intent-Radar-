@@ -212,7 +212,8 @@ export function scoreLead(lead, events, now = new Date()) {
     add(`No activity for ${RULES.goneQuietDays}+ days`, "timing", RULES.goneQuietPenalty);
   }
 
-  const score = Math.min(100, Math.max(0, Math.round(total)));
+  // A lead who booked elsewhere or is not interested shows 0, whatever the arithmetic gives.
+  const score = stopped ? 0 : Math.min(100, Math.max(0, Math.round(total)));
 
   const flags = [];
   if (parent) flags.push("parent involved");
@@ -252,6 +253,10 @@ export function scoreLead(lead, events, now = new Date()) {
   for (const l of lines) {
     if (l.source === "crm") breakdown.push({ ...l, kind: "crm" });
     if (l.source === "timing") breakdown.push({ ...l, kind: "penalty" });
+  }
+  // Worth 0 points so the lines still add up to rawTotal; it explains why the score is 0.
+  if (stopped) {
+    breakdown.push({ key: "override|stopped", label: "Booked elsewhere or not interested, score set to 0", points: 0, source: "override", kind: "override" });
   }
 
   return {

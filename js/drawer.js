@@ -202,7 +202,9 @@ export function createDrawer({ onClose, onStage }) {
 
     setText(refs.total, String(result.score));
     const notes = [];
-    if (Math.round(result.rawTotal) !== result.score) notes.push(`Raw total ${Math.round(result.rawTotal)}, held to the 0 to 100 range.`);
+    const override = lines.find(l => l.kind === "override");
+    if (override) notes.push(`Raw total ${Math.round(result.rawTotal)}, set to 0 because they booked elsewhere or are not interested.`);
+    else if (Math.round(result.rawTotal) !== result.score) notes.push(`Raw total ${Math.round(result.rawTotal)}, held to the 0 to 100 range.`);
     const penalty = lines.find(l => l.kind === "penalty");
     if (penalty) notes.push(`Includes ${formatPoints(penalty.points)} for no activity in 21 or more days.`);
     const note = notes.join(" ");

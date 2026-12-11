@@ -10,6 +10,8 @@ export const RULES = {
     enquiry_started: 20,
   },
   listingViewCap: 15,
+  // Each web type is capped on its recency-weighted sum, so repeated clicks stop adding points.
+  webCaps: { room_saved: 20, price_view: 20, enquiry_started: 40 },
   message: {
     askedHousing: 15,
     // The first tier whose maxDays covers move_in_days applies; nothing after 120 days.
@@ -146,63 +148,118 @@ function nextBestAction(lead, bucket, flags) {
   };
 }
 
+const isStop = fields => STOPPED.includes(fields.status);
+const byTime = (a, b) => new Date(a.created_at) - new Date(b.created_at);
+
+// The newest message whose fields pass the test, or null.
+function newestWith(messages, test) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (test(messages[i].fields)) return messages[i];
+  }
+  return null;
+}
+
+// Stopped only while no message after the newest "booked elsewhere" or "not interested" asks about housing again.
+function stopState(messages) {
+  const stop = newestWith(messages, isStop);
+  if (!stop) return { stop: null, stopped: false, reopened: false };
+  const asksAgain = messages.some(m => byTime(m, stop) > 0 && m.fields.asked_housing === true);
+  return { stop, stopped: !asksAgain, reopened: asksAgain };
+}
+
+export function compareLeads(a, b) {
+  const rank = bucket => ["High", "Medium", "Potential", "Low"].indexOf(bucket);
+  const time = item => (item.result.lastActivityAt ? new Date(item.result.lastActivityAt).getTime() : 0);
+  return rank(a.result.bucket) - rank(b.result.bucket)
+    || b.result.score - a.result.score
+    || time(b) - time(a)
+    || (a.lead.name || "").localeCompare(b.lead.name || "")
+    || String(a.lead.phone).localeCompare(String(b.lead.phone));
+}
+
 export function scoreLead(lead, events, now = new Date()) {
   const nowMs = new Date(now).getTime();
   const stage = RULES.stages[lead.crm_stage] ? lead.crm_stage : "new";
   const { points: crmPoints, multiplier } = RULES.stages[stage];
 
   const totals = new Map();
-  const add = (label, source, points) => {
+  const add = (label, source, points, count = 1) => {
     if (points === 0) return;
     const key = `${source}|${label}`;
     const entry = totals.get(key) || { label, source, points: 0, count: 0 };
     entry.points += points;
-    entry.count += 1;
+    entry.count += count;
     totals.set(key, entry);
   };
 
-  let listingViewSum = 0;
-  let otherBehaviour = 0;
-  let parent = false;
-  let objection = null;
-  let stopped = false;
-  let recentHousingAsk = false;
-  let urgentMoveIn = false;
   let newest = null;
+  const webSums = {};
+  const webCounts = {};
+  const messages = [];
 
   for (const event of events) {
-    const days = ageInDays(event, nowMs);
-    const weight = recencyWeight(days);
     if (!newest || new Date(event.created_at) > new Date(newest)) newest = event.created_at;
-
+    const weight = recencyWeight(ageInDays(event, nowMs));
     if (event.source === "web" && event.type in RULES.web) {
-      const points = RULES.web[event.type] * weight;
-      if (event.type === "listing_view") listingViewSum += points;
-      else {
-        otherBehaviour += points;
-        add(WEB_LABELS[event.type], "web", points);
-      }
+      webSums[event.type] = (webSums[event.type] || 0) + RULES.web[event.type] * weight;
+      webCounts[event.type] = (webCounts[event.type] || 0) + 1;
     }
+    if (MESSAGE_SOURCES.includes(event.source)) messages.push({ ...event, fields: event.fields || {} });
+  }
+  messages.sort(byTime);
 
-    if (MESSAGE_SOURCES.includes(event.source)) {
-      const fields = event.fields || {};
-      for (const { label, points } of messageContributions(fields)) {
-        otherBehaviour += points * weight;
-        add(label, event.source, points * weight);
-      }
-      if (fields.parent === true) parent = true;
-      if (fields.objection != null) objection = objection ?? fields.objection;
-      if (STOPPED.includes(fields.status)) stopped = true;
-      if (fields.asked_housing === true && days <= RULES.overrideWindowDays) recentHousingAsk = true;
-      if (fields.asked_housing === true && fields.move_in_days != null
-        && fields.move_in_days <= RULES.urgentMoveInDays && days <= RULES.urgentWindowDays) urgentMoveIn = true;
-    }
+  let behaviour = 0;
+  for (const type of Object.keys(RULES.web)) {
+    if (!webSums[type]) continue;
+    const cap = type === "listing_view" ? RULES.listingViewCap : RULES.webCaps[type];
+    const points = Math.min(webSums[type], cap);
+    behaviour += points;
+    add(WEB_LABELS[type], "web", points, webCounts[type]);
   }
 
-  const listingPoints = Math.min(listingViewSum, RULES.listingViewCap);
-  add(WEB_LABELS.listing_view, "web", listingPoints);
+  // Each message signal counts once, from the newest message that carries it, at that message's recency weight.
+  const ageOf = m => ageInDays(m, nowMs);
+  const weightOf = m => recencyWeight(ageOf(m));
+  const count = (message, fields) => {
+    if (!message) return;
+    for (const { label, points } of messageContributions(fields)) {
+      const weighted = points * weightOf(message);
+      behaviour += weighted;
+      add(label, message.source, weighted);
+    }
+  };
 
-  const behaviour = listingPoints + otherBehaviour;
+  const asked = newestWith(messages, f => f.asked_housing === true);
+  count(asked, { asked_housing: true });
+
+  // The latest move-in statement wins, counted down from the day it was sent.
+  const moveIn = newestWith(messages, f => f.move_in_days != null);
+  const remaining = moveIn ? Math.max(0, moveIn.fields.move_in_days - ageOf(moveIn)) : null;
+  count(moveIn, { move_in_days: remaining });
+
+  const profile = {};
+  let profileSource = null;
+  for (const key of ["university", "city", "budget_gbp"]) {
+    const m = newestWith(messages, f => f[key] != null && f[key] !== "");
+    if (!m) continue;
+    profile[key] = m.fields[key];
+    if (!profileSource || byTime(m, profileSource) > 0) profileSource = m;
+  }
+  if (Object.keys(profile).length === 3) count(profileSource, profile);
+
+  const parentMessage = newestWith(messages, f => f.parent === true);
+  count(parentMessage, { parent: true });
+
+  const objectionMessage = newestWith(messages, f => f.objection != null);
+  count(objectionMessage, { objection: objectionMessage && objectionMessage.fields.objection });
+
+  const { stop, stopped, reopened } = stopState(messages);
+  count(stop, { status: stop && stop.fields.status });
+
+  const recentHousingAsk = messages.some(m => m.fields.asked_housing === true && ageOf(m) <= RULES.overrideWindowDays);
+  const urgentMoveIn = Boolean(moveIn) && remaining <= RULES.urgentMoveInDays && ageOf(moveIn) <= RULES.urgentWindowDays
+    && messages.some(m => m.fields.asked_housing === true && ageOf(m) <= RULES.urgentWindowDays);
+
   let total = behaviour * multiplier + crmPoints;
   if (crmPoints) add(STAGE_LABELS[stage], "crm", crmPoints);
 
@@ -215,12 +272,14 @@ export function scoreLead(lead, events, now = new Date()) {
   // A lead who booked elsewhere or is not interested shows 0, whatever the arithmetic gives.
   const score = stopped ? 0 : Math.min(100, Math.max(0, Math.round(total)));
 
+  const objection = objectionMessage && objectionMessage.fields.objection;
   const flags = [];
-  if (parent) flags.push("parent involved");
+  if (parentMessage) flags.push("parent involved");
   if (objection) flags.push(/price|expens|cost|afford|budget/i.test(objection) ? "price objection" : "objection");
   if (goneQuiet) flags.push("gone quiet");
   if (urgentMoveIn) flags.push("urgent move-in");
   if (stopped) flags.push("stopped / booked elsewhere");
+  if (reopened) flags.push("reopened");
 
   let bucket;
   const t = RULES.buckets;
@@ -236,7 +295,7 @@ export function scoreLead(lead, events, now = new Date()) {
   const bySize = (a, b) => Math.abs(b.points) - Math.abs(a.points) || b.points - a.points;
   const lines = [...totals.entries()].map(([key, r]) => ({
     key,
-    label: r.count > 1 && r.source !== "crm" && r.label !== WEB_LABELS.listing_view ? `${r.label} ×${r.count}` : r.label,
+    label: r.count > 1 && r.source === "web" && r.label !== WEB_LABELS.listing_view ? `${r.label} ×${r.count}` : r.label,
     points: round1(r.points),
     source: r.source,
   }));

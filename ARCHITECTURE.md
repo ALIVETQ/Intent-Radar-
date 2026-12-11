@@ -177,30 +177,34 @@ Implement this in `scoring.js` as written. Do not add rules. Keep every number i
 
 **Recency weight:** age ≤ 14 days → `1.0`; ≤ 30 days → `0.5`; older → `0`.
 
-**Web events** (`source = 'web'`), each multiplied by its recency weight:
+**Web events** (`source = 'web'`), each multiplied by its recency weight. The weighted sum of each type is capped, so repeated clicks stop adding points:
 
-| type | points |
-|---|---|
-| `listing_view` | +5 each, and the weighted sum of all listing views is capped at 15 |
-| `room_saved` | +10 |
-| `price_view` | +10 |
-| `enquiry_started` | +20 |
+| type | points each | cap on the weighted sum |
+|---|---|---|
+| `listing_view` | +5 | 15 |
+| `room_saved` | +10 | 20 |
+| `price_view` | +10 | 20 |
+| `enquiry_started` | +20 | 40 |
 
-**Message events** (`source = 'whatsapp'` or `'call'`). Score each event separately from its `fields`, then multiply that event's total by its recency weight:
+**Message events** (`source = 'whatsapp'` or `'call'`). Each signal counts **once per lead**, however many messages repeat it. It is taken from the newest message that carries it and multiplied by that message's recency weight, so sending the same message twice adds nothing.
 
-| condition | points |
-|---|---|
-| `asked_housing` is true | +15 |
-| `move_in_days` ≤ 7 | +35 |
-| `move_in_days` 8 to 14 | +30 |
-| `move_in_days` 15 to 30 | +25 |
-| `move_in_days` 31 to 60 | +20 |
-| `move_in_days` 61 to 120 | +10 |
-| `move_in_days` over 120 or null | 0 |
-| `university`, `city` and `budget_gbp` are all present | +10 |
-| `parent` is true | +10 |
-| `objection` is not null | −5 (also raise a "price objection" or objection flag) |
-| `status` is `booked_elsewhere` or `not_interested` | −40 |
+| signal | points | which message counts |
+|---|---|---|
+| `asked_housing` is true | +15 | the newest one where it is true |
+| move-in within 7 days | +35 | the newest one with a `move_in_days` (the latest word wins) |
+| move-in within 8 to 14 days | +30 | same |
+| move-in within 15 to 30 days | +25 | same |
+| move-in within 31 to 60 days | +20 | same |
+| move-in within 61 to 120 days | +10 | same |
+| move-in over 120 days, or no `move_in_days` | 0 | |
+| `university`, `city` and `budget_gbp` all known | +10 | the newest non-null value of each, possibly from three different messages; weighted by the newest message that gave one of them |
+| `parent` is true | +10 | the newest one where it is true |
+| `objection` is not null | −5 (also raise a "price objection" or objection flag) | the newest one with an objection |
+| `status` is `booked_elsewhere` or `not_interested` | −40 | the newest one with such a status |
+
+**Move-in counts down.** `move_in_days` is counted from the day the message was sent. The tier uses `remaining = max(0, move_in_days − age of that message in days)`, so "in 7 days" said 5 days ago is 2 days away (the 7-day tier), and "in 40 days" said 12 days ago is the 30-day tier.
+
+**Stopped and reopened.** A lead is **stopped** when the newest message with `booked_elsewhere` or `not_interested` has no **later** message or call with `asked_housing` true. A later "hello" does not reopen the lead; only a new housing question does, and the lead then gets the flag "reopened". The −40 from that message still counts, with its recency weight, after a reopen.
 
 **CRM points** come from the lead's **current** `crm_stage`, not from events. They are not multiplied or decayed:
 
@@ -215,20 +219,23 @@ Implement this in `scoring.js` as written. Do not add rules. Keep every number i
 **Formula**
 
 ```
-behaviour = min(listing_view_sum, 15) + (all other web points) + (all message points)
+behaviour = (each web type, capped) + (each message signal, counted once)
 total     = behaviour × stage_multiplier + crm_points
 if the newest event is 21 or more days old:  total −= 10     (flag "gone quiet")
-score     = clamp(round(total), 0, 100)
+score     = clamp(round(total), 0, 100), or 0 if the lead is stopped
+rawTotal  = total (the arithmetic before rounding, clamping or the stopped override)
 ```
 
 **Bucket, applied in this order**
 
-1. If any event has `fields.status` of `booked_elsewhere` or `not_interested` → **Low**.
-2. Else if any message or call event from the last 7 days has `asked_housing` true **and** `move_in_days` of 14 or less → **High** (urgent move-in override, flag "urgent move-in"). This lets a brand-new lead who needs a room now reach High, even though the ×0.6 multiplier keeps their score low.
+1. If the lead is stopped (see above) → **Low**, and the score is shown as 0. A breakdown line of kind `override`, "Booked elsewhere or not interested, score set to 0", explains the gap between `rawTotal` and the score.
+2. Else if the newest move-in statement was sent in the last 7 days and has 14 days or fewer **remaining**, **and** a message from the last 7 days asked about housing → **High** (urgent move-in override, flag "urgent move-in"). This lets a brand-new lead who needs a room now reach High, even though the ×0.6 multiplier keeps their score low.
 3. Else if stage is `visa_granted` or `deposit_paid` **and** any message event within the last 30 days has `asked_housing` true → **High** (override).
 4. Else score ≥ 70 → **High**; ≥ 40 → **Medium**; ≥ 15 → **Potential**; otherwise **Low**.
 
-The overrides change the bucket only. The score stays the number the formula gives.
+The urgent and deposit/visa overrides change the bucket only; the score stays the number the formula gives. Only the stopped rule also changes the score, to 0.
+
+**Board order.** Leads sort by bucket (High, Medium, Potential, Low), then score (highest first), then last activity (newest first), then name, then phone, so leads with equal scores always appear in the same order (`compareLeads` in `js/scoring.js`).
 
 **Output shape of `scoreLead(lead, events, now)`**
 

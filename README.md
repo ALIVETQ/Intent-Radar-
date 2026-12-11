@@ -32,16 +32,16 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
 
 | Signal | Points |
 |---|---|
-| Web: viewed a listing / saved a room / viewed price / started enquiry | +5 (listing views capped at 15) / +10 / +10 / +20 |
+| Web: viewed a listing / saved a room / viewed price / started enquiry | +5 / +10 / +10 / +20 each, capped per type at 15 / 20 / 20 / 40 |
 | Message: asked about housing | +15 |
-| Message: moving in within 7 / 14 / 30 / 60 / 120 days | +35 / +30 / +25 / +20 / +10 (nothing after 120 days) |
-| Message: university, city and budget all given | +10 |
+| Message: moving in within 7 / 14 / 30 / 60 / 120 days, counted down from the day it was said | +35 / +30 / +25 / +20 / +10 (nothing after 120 days) |
+| Message: university, city and budget all known, from any of the lead's messages | +10 |
 | Message: parent involved / objection / booked elsewhere or not interested | +10 / −5 / −40 |
 | Recency weight on web and message points | 1.0 up to 14 days, 0.5 up to 30, 0 after |
 | Stage points and multiplier: new / applied / offer / deposit paid / visa granted | 0 ×0.6 / 5 ×0.6 / 15 ×1.0 / 30 ×1.0 / 35 ×1.2 |
 | No activity for 21 days or more | −10 |
 
-`score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket without changing the score, in this order: a lead who booked elsewhere or is not interested is always Low; a lead who asked about housing in the last 7 days and needs to move in within 14 days is High ("urgent move-in"); and a lead at deposit paid or visa granted who asked about housing in the last 30 days is High. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
+Each message signal counts once per lead, from the newest message that has it, so repeating a message adds nothing, and the newest move-in statement replaces older ones. `score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket, in this order. A lead who booked elsewhere or is not interested is Low with a score of 0, until a later message asks about housing again ("reopened"; a plain "hello" does not count). A lead who asked about housing in the last 7 days and has 14 days or fewer left before moving in is High ("urgent move-in"). A lead at deposit paid or visa granted who asked about housing in the last 30 days is High. Leads with equal scores are ordered by last activity, then name. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
 
 ## What I would build next
 

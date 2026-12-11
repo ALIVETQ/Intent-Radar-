@@ -97,7 +97,9 @@ describe("people, objections and status", () => {
     assert.equal(read("Looks great").objection, null);
   });
   test("not interested", () => {
-    assert.equal(read("Please cancel, I don't need it anymore").status, "not_interested");
+    assert.equal(read("I don't need a room any more, thanks").status, "not_interested");
+    assert.equal(read("I'm no longer looking").status, "not_interested");
+    assert.equal(read("Please stop messaging me").status, "not_interested");
     assert.equal(read("I found a room already").status, "booked_elsewhere");
   });
 });
@@ -141,5 +143,24 @@ describe("new lead helpers", () => {
     assert.equal(nextOwner(leads), "Riya");
     assert.equal(nextOwner([...leads, { owner: "Kabir" }]), "Kabir");
     assert.equal(nextOwner([]), null);
+  });
+});
+
+describe("tighter wording", () => {
+  test("a visa letter is not a lost lead", () => {
+    assert.equal(read("I no longer need a visa letter").status, "active");
+    assert.equal(read("Can I cancel the viewing and book another?").status, "active");
+  });
+  test("next week, tomorrow, a couple of weeks and end of the month", () => {
+    assert.equal(read("need a room next week").move_in_days, 7);
+    assert.equal(read("moving this week").move_in_days, 7);
+    assert.equal(read("arriving tomorrow").move_in_days, 1);
+    assert.equal(read("in a couple of weeks").move_in_days, 14);
+    assert.equal(read("by the end of the month").move_in_days, 25);
+  });
+  test("stay alone is not a housing question, a place to stay is", () => {
+    assert.equal(read("I will stay in touch").asked_housing, false);
+    assert.equal(read("Looking for somewhere to stay").asked_housing, true);
+    assert.equal(read("need a place to stay near UCL").asked_housing, true);
   });
 });

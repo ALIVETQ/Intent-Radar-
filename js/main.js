@@ -1,5 +1,5 @@
 import { getLeads, getEvents, setStage, addEvent } from "./db.js";
-import { scoreLead, messageContributions } from "./scoring.js";
+import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
 import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
 import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
@@ -8,7 +8,6 @@ import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
 const LIVE_TICK_MS = 1000;
-const BUCKET_RANK = Object.fromEntries(BUCKETS.map((b, i) => [b, i]));
 
 const app = document.querySelector(".app");
 const live = document.getElementById("live");
@@ -80,10 +79,7 @@ function rebuild(now) {
 function rank(leads, now) {
   return leads
     .map(lead => ({ lead, result: scoreLead(lead, eventsByPhone.get(lead.phone) || [], now) }))
-    .sort((a, b) =>
-      BUCKET_RANK[a.result.bucket] - BUCKET_RANK[b.result.bucket] ||
-      b.result.score - a.result.score ||
-      (a.lead.name || "").localeCompare(b.lead.name || ""));
+    .sort(compareLeads);
 }
 
 function countBuckets(list) {

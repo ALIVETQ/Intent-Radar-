@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { scoreLead, messageContributions, RULES } from "../js/scoring.js";
+import { scoreLead, messageContributions, compareLeads, RULES } from "../js/scoring.js";
 
 const NOW = new Date("2026-12-06T12:00:00Z");
 const DAY = 86_400_000;
@@ -42,7 +42,8 @@ describe("recency weights", () => {
   });
   test("applies to a whole message event", () => {
     const r = score("offer", [touch(), msg({ asked_housing: true, move_in_days: 30 }, 20)]);
-    assert.equal(r.score, Math.round(15 + (15 + 25) * 0.5));
+    // 30 days said 20 days ago leaves 10 days, which is the 14-day tier.
+    assert.equal(r.score, Math.round(15 + (15 + 30) * 0.5));
   });
 });
 
@@ -114,8 +115,8 @@ describe("message points", () => {
     const fields = { asked_housing: true, move_in_days: 40, parent: true };
     assert.equal(behaviour([msg(fields, 0, "call")]), behaviour([msg(fields, 0, "whatsapp")]));
   });
-  test("each message event is scored separately", () => {
-    assert.equal(behaviour([msg({ asked_housing: true }), msg({ asked_housing: true })]), 30);
+  test("a signal repeated in two messages counts once", () => {
+    assert.equal(behaviour([msg({ asked_housing: true }), msg({ asked_housing: true })]), 15);
   });
 });
 
@@ -389,7 +390,7 @@ describe("urgent move-in override", () => {
   });
   test("it needs a housing question, and a move-in of 14 days or less", () => {
     assert.notEqual(score("new", [msg({ asked_housing: false, move_in_days: 7 }, 1)]).bucket, "High");
-    assert.notEqual(score("new", [msg({ asked_housing: true, move_in_days: 15 }, 1)]).bucket, "High");
+    assert.notEqual(score("new", [msg({ asked_housing: true, move_in_days: 16 }, 1)]).bucket, "High");
     assert.equal(score("new", [msg({ asked_housing: true, move_in_days: 14 }, 7)]).bucket, "High");
     assert.notEqual(score("new", [msg({ asked_housing: true, move_in_days: 14 }, 7.5)]).bucket, "High");
   });
@@ -404,11 +405,94 @@ describe("stopped leads", () => {
   test("many enquiries plus a booked-elsewhere message score 0 and stay Low", () => {
     const enquiries = Array.from({ length: 6 }, () => web("enquiry_started"));
     const r = score("visa_granted", [...enquiries, msg({ asked_housing: true, move_in_days: 7 }, 1), msg({ status: "booked_elsewhere" })]);
-    assert.ok(r.rawTotal > 100);
+    assert.ok(r.rawTotal >= RULES.buckets.High);
     assert.equal(r.score, 0);
     assert.equal(r.bucket, "Low");
     const override = r.breakdown.find(l => l.kind === "override");
     assert.deepEqual([override.label, override.points], ["Booked elsewhere or not interested, score set to 0", 0]);
     assert.ok(Math.abs(r.breakdown.reduce((t, l) => t + l.points, 0) - r.rawTotal) < 0.2);
+  });
+});
+
+describe("message signals count once", () => {
+  const message = { asked_housing: true, move_in_days: 20, university: "UCL", city: "London", budget_gbp: 900, parent: true, objection: "price too high" };
+  test("the same message sent twice scores the same as once", () => {
+    const once = score("new", [msg(message, 1)]);
+    const twice = score("new", [msg(message, 1), msg(message, 0.9)]);
+    assert.deepEqual([twice.score, twice.rawTotal], [once.score, once.rawTotal]);
+    assert.ok(twice.reasons.every(r => !r.label.includes("×")));
+  });
+  test("the newest move-in statement wins", () => {
+    const r = score("offer", [touch(), msg({ move_in_days: 5 }, 3), msg({ move_in_days: 100 }, 1)]);
+    assert.ok(r.breakdown.some(l => l.label === "Moving in within 120 days"));
+    assert.ok(!r.breakdown.some(l => l.label === "Moving in within 7 days"));
+  });
+  test("university, city and budget from three messages give the bonus once", () => {
+    const r = score("offer", [touch(), msg({ university: "UCL" }, 3), msg({ city: "London" }, 2), msg({ budget_gbp: 900 }, 1)]);
+    const bonus = r.breakdown.filter(l => l.label === "Shared university, city and budget");
+    assert.equal(bonus.length, 1);
+    assert.equal(bonus[0].points, 10);
+    assert.equal(r.score, 25);
+  });
+});
+
+describe("web caps", () => {
+  test("six enquiries stay within the cap of 40", () => {
+    const six = Array.from({ length: 6 }, () => web("enquiry_started"));
+    assert.equal(behaviour(six), RULES.webCaps.enquiry_started);
+    assert.equal(behaviour(Array.from({ length: 3 }, () => web("room_saved"))), RULES.webCaps.room_saved);
+    assert.equal(behaviour(Array.from({ length: 3 }, () => web("price_view"))), RULES.webCaps.price_view);
+  });
+  test("the cap applies to the weighted sum", () => {
+    assert.equal(behaviour(Array.from({ length: 3 }, () => web("enquiry_started", 20))), 30);
+  });
+});
+
+describe("stopped and reopened", () => {
+  test("a later hello does not reopen a booked-elsewhere lead", () => {
+    const r = score("offer", [msg({ status: "booked_elsewhere" }, 3), msg({}, 1)]);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+  });
+  test("a later housing question reopens the lead", () => {
+    const r = score("offer", [msg({ status: "booked_elsewhere" }, 3), msg({ asked_housing: true }, 1)]);
+    assert.ok(!r.flags.includes("stopped / booked elsewhere"));
+    assert.ok(r.flags.includes("reopened"));
+    assert.ok(!r.breakdown.some(l => l.kind === "override"));
+    assert.notEqual(r.nextAction.title, "Close the lead, no further outreach");
+  });
+  test("a stopped lead scores 0 and is Low, with rawTotal unchanged", () => {
+    const events = [web("enquiry_started"), web("room_saved"), msg({ asked_housing: true }, 2), msg({ status: "not_interested" }, 1)];
+    const r = score("offer", events);
+    assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+    assert.equal(r.rawTotal, 15 + 20 + 10 + 15 - 40);
+  });
+});
+
+describe("move-in counts down from the message date", () => {
+  test("7 days said 5 days ago is the 7-day tier with 2 days left", () => {
+    const r = score("offer", [touch(), msg({ move_in_days: 7 }, 5)]);
+    assert.equal(r.score, 15 + 35);
+    assert.ok(r.breakdown.some(l => l.label === "Moving in within 7 days"));
+  });
+  test("7 days said 12 days ago has 0 days left and is not an urgent override", () => {
+    const r = score("new", [touch(), msg({ asked_housing: true, move_in_days: 7 }, 12)]);
+    assert.ok(r.breakdown.some(l => l.label === "Moving in within 7 days"));
+    assert.ok(!r.flags.includes("urgent move-in"));
+    assert.notEqual(r.bucket, "High");
+  });
+  test("an older statement can fall into a nearer tier", () => {
+    assert.ok(score("offer", [touch(), msg({ move_in_days: 40 }, 12)]).breakdown.some(l => l.label === "Moving in within 30 days"));
+  });
+});
+
+describe("board order", () => {
+  test("leads with equal scores always sort the same way", () => {
+    const a = { lead: { name: "Asha", phone: "+911" }, result: { bucket: "Medium", score: 50, lastActivityAt: at(2) } };
+    const b = { lead: { name: "Bela", phone: "+912" }, result: { bucket: "Medium", score: 50, lastActivityAt: at(1) } };
+    const c = { lead: { name: "Cara", phone: "+913" }, result: { bucket: "Medium", score: 50, lastActivityAt: at(1) } };
+    const d = { lead: { name: "Dev", phone: "+914" }, result: { bucket: "High", score: 10, lastActivityAt: at(9) } };
+    const orders = [[a, b, c, d], [d, c, b, a], [c, a, d, b]].map(list => [...list].sort(compareLeads).map(i => i.lead.name).join());
+    assert.deepEqual(orders, ["Dev,Bela,Cara,Asha", "Dev,Bela,Cara,Asha", "Dev,Bela,Cara,Asha"]);
   });
 });

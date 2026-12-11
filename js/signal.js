@@ -16,13 +16,20 @@ export const WEBHOOK_TIMEOUT_MS = 10_000;
 
 // The local fallback reader. Every keyword list and number it uses lives here.
 export const RULES = {
-  housing: /\b(rooms?|accommodation|hostels?|flats?|housing|stay|rent|where to live|deposit for a room|availability|available)\b/i,
+  housing: /\b(rooms?|accommodation|hostels?|flats?|housing|somewhere to stay|place to stay|rent|where to live|deposit for a room|availability|available)\b/i,
   moveIn: {
     asapDays: 7,
     unitDays: { day: 1, week: 7, month: 30 },
     numberWords: { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 },
     within: /\b(?:within|in|after)\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(day|week|month)s?\b/i,
     asap: /\b(immediately|asap|right away|urgently)\b/i,
+    tomorrow: /\btomorrow\b/i,
+    tomorrowDays: 1,
+    week: /\b(?:next|this) week\b/i,
+    weekDays: 7,
+    coupleOfWeeks: /\b(?:in|within) a couple of weeks\b/i,
+    coupleOfWeeksDays: 14,
+    endOfMonth: /\bend of (?:the|this) month\b/i,
     nextMonth: /\bnext month\b/i,
     thisMonth: /\bthis month\b/i,
     byMonth: new RegExp(`\\b(?:by|before)\\s+(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+)?${MONTH_PATTERN}\\b`, "i"),
@@ -42,7 +49,7 @@ export const RULES = {
   ],
   status: [
     [/\b(booked elsewhere|already booked|found a (?:place|room)|booked a (?:place|room) (?:elsewhere|through))\b/i, "booked_elsewhere"],
-    [/\b(not interested|no longer|cancel|don'?t need|do not need|stop messaging)\b/i, "not_interested"],
+    [/\b(not interested|no longer interested|no longer looking|no longer need (?:a|any) (?:room|accommodation|housing|place)|(?:don'?t|do not) need (?:a|any) (?:room|accommodation|housing|place)|stop messaging)\b/i, "not_interested"],
   ],
   intake: [
     [/\b(september|sept|sep)\b/i, "Sep"],
@@ -95,6 +102,10 @@ function readMoveIn(text, now) {
     const n = Number(raw) || r.numberWords[raw] || 1;
     return n * r.unitDays[within[2].toLowerCase()];
   }
+  if (r.coupleOfWeeks.test(text)) return r.coupleOfWeeksDays;
+  if (r.tomorrow.test(text)) return r.tomorrowDays;
+  if (r.week.test(text)) return r.weekDays;
+  if (r.endOfMonth.test(text)) return daysUntil(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)), now);
   if (r.asap.test(text)) return r.asapDays;
   const by = text.match(r.byMonth);
   if (by) {

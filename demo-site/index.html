@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121514">
+  <title>StayNear · Student rooms near your university</title>
+  <meta name="description" content="StayNear is a demo student-housing site. All listings are made up.">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-sky" id="hero-sky"></div>
+      <div class="hero-inner">
+        <p class="label reveal">Student homes · UK and beyond</p>
+        <h1 id="hero-title" class="reveal" style="--i:1">Live <span class="highlight">near</span> the lecture hall.</h1>
+        <p class="hero-sub reveal" style="--i:2">Rooms a short walk from campus, with the price per week shown up front.</p>
+        <form class="search reveal" style="--i:3" id="search" role="search" novalidate>
+          <label class="visually-hidden" for="search-input">City or university</label>
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <input id="search-input" list="search-options" placeholder="Search a city or university" autocomplete="off">
+          <datalist id="search-options"></datalist>
+          <button class="button button-primary" type="submit">Search homes</button>
+        </form>
+        <p class="search-message" id="search-message" role="status"></p>
+      </div>
+    </section>
+
+    <div class="stats"><ul class="label" id="stats"></ul></div>
+
+    <section class="section" aria-labelledby="cities-title">
+      <div class="section-head">
+        <div>
+          <p class="label">Where to study</p>
+          <h2 id="cities-title">Popular student cities</h2>
+        </div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Country" id="country-tabs"></div>
+      <div class="city-grid" id="city-grid" role="tabpanel" tabindex="0"></div>
+    </section>
+
+    <section class="section" aria-labelledby="trending-title">
+      <div class="section-head">
+        <div>
+          <p class="label">Most enquired</p>
+          <h2 id="trending-title">Trending this week</h2>
+        </div>
+      </div>
+      <ul class="cards cards-row" id="trending"></ul>
+    </section>
+
+    <section class="section" aria-labelledby="how-title">
+      <div class="section-head">
+        <div>
+          <p class="label">Three steps</p>
+          <h2 id="how-title">How it works</h2>
+        </div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section class="section" aria-labelledby="quotes-title">
+      <div class="section-head">
+        <div>
+          <p class="label">Demo quotes</p>
+          <h2 id="quotes-title">What students say</h2>
+        </div>
+        <p class="muted small">Invented people and quotes, for the demo only.</p>
+      </div>
+      <ul class="quotes" id="quotes"></ul>
+    </section>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script type="module" src="home.js"></script>
+</body>
+</html>

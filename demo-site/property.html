@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121514">
+  <title>Property · StayNear</title>
+  <meta name="description" content="A student property on StayNear, a demo site. All listings are made up.">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main" class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="index.html">Home</a></li>
+        <li><a id="crumb-city" href="index.html">City</a></li>
+        <li aria-current="page" id="crumb-property">Property</li>
+      </ol>
+    </nav>
+
+    <div id="property" hidden>
+      <div class="property-head">
+        <div>
+          <p class="label" id="p-kicker"></p>
+          <h1 id="p-name" class="reveal"></h1>
+          <p class="muted" id="p-street"></p>
+        </div>
+        <div class="head-actions" id="p-save-slot"></div>
+      </div>
+
+      <div class="gallery" id="p-gallery" aria-label="Pictures of the property"></div>
+
+      <div class="property-layout">
+        <div class="property-main">
+          <ul class="chips chips-lg" id="p-tags" aria-label="Highlights"></ul>
+
+          <section class="panel reveal" aria-labelledby="rooms-title">
+            <p class="label">Room types</p>
+            <h2 id="rooms-title" class="panel-title">Pick your room</h2>
+            <ul class="room-cards" id="p-rooms"></ul>
+          </section>
+
+          <section class="panel reveal" style="--i:1" aria-labelledby="distance-title">
+            <p class="label">Getting to class</p>
+            <h2 id="distance-title" class="panel-title">Distance from</h2>
+            <div class="distance">
+              <label class="visually-hidden" for="p-university">University</label>
+              <select id="p-university" class="select"></select>
+              <div class="map" id="p-map"></div>
+              <ul class="times" id="p-times"></ul>
+            </div>
+          </section>
+
+          <section class="panel reveal" style="--i:2" aria-labelledby="amenities-title">
+            <p class="label">In the building</p>
+            <h2 id="amenities-title" class="panel-title">Amenities</h2>
+            <ul class="amenities" id="p-amenities"></ul>
+          </section>
+
+          <section class="panel reveal" style="--i:3" aria-labelledby="about-title">
+            <p class="label">About</p>
+            <h2 id="about-title" class="panel-title">About this home</h2>
+            <p id="p-about" class="muted"></p>
+          </section>
+        </div>
+
+        <aside class="booking" aria-labelledby="booking-title">
+          <h2 id="booking-title" class="visually-hidden">Book a room</h2>
+          <p class="label">Starting from</p>
+          <p class="booking-price"><s id="b-old"></s> <strong id="b-price"></strong> <span class="label">/week</span></p>
+          <p class="muted small" id="b-room"></p>
+          <button class="button button-primary button-block" type="button" id="b-choose">Choose room</button>
+          <button class="button button-outline button-block" type="button" id="b-enquire">Enquire about property</button>
+          <button class="disclosure" type="button" id="b-breakdown-toggle" aria-expanded="false" aria-controls="b-breakdown">
+            Show price breakdown
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+          </button>
+          <div id="b-breakdown" class="breakdown" hidden></div>
+          <p class="proof"><span class="live-dot" aria-hidden="true"></span><span id="b-proof"></span></p>
+        </aside>
+      </div>
+
+      <div class="mobile-bar" id="mobile-bar">
+        <p><span class="label">From</span><br><strong id="m-price"></strong> <span class="label">/wk</span></p>
+        <button class="button button-primary" type="button" id="m-enquire">Enquire</button>
+      </div>
+    </div>
+
+    <div class="empty" id="not-found" hidden>
+      <h1 class="done-title">We could not find that property.</h1>
+      <p class="muted">It may have been a typo in the link. <a href="index.html">Go back to the home page</a>.</p>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script type="module" src="property.js"></script>
+</body>
+</html>

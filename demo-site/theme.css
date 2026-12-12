@@ -1,0 +1,47 @@
+/* StayNear tokens. Names and values follow Intent Radar's css/styles.css so both read as one product family.
+   No web fonts are loaded here: the same families are used when installed, with system fallbacks. */
+
+:root {
+  color-scheme: dark;
+
+  /* Intent Radar palette */
+  --bg:    #121514;
+  --bg-2:  #191B1D;
+  --line:  #2C2C2C;
+  --ink:   #ECEAE3;
+  --muted: #A3A59F;
+  --dim:   #7E817C;
+  --lime:  #D4FF3C;
+  --live:  #F64F41;
+
+  /* demo-site additions on the same scale */
+  --bg-3:   #202325;
+  --line-2: #3A3D3C;
+  --lime-soft: rgba(212, 255, 60, .12);
+  --lime-glow: rgba(212, 255, 60, .22);
+
+  --font-display: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-body:    "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono:    "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --fs-label: 11px;
+  --fs-small: 13px;
+  --fs-body: 15px;
+  --fs-name: 20px;
+  --fs-wordmark: 26px;
+  --fs-title: 44px;
+  --fs-hero: clamp(40px, 7vw, 76px);
+
+  --r: 4px;
+  --r-card: 8px;
+
+  --ease-out:    cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.3, 1.35, .5, 1);
+  --t-fast: 140ms;
+  --t-enter: 320ms;
+  --t-slow: 520ms;
+
+  --gutter: clamp(16px, 4vw, 32px);
+  --header-h: 64px;
+  --max: 1240px;
+}

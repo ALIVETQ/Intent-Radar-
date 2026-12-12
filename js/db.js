@@ -26,6 +26,16 @@ export function getEvents() {
   return request("events?select=*&order=created_at.asc");
 }
 
+// One lead and its events, for the StayNear presenter view.
+export async function getLeadWithEvents(phone) {
+  const key = encodeURIComponent(phone);
+  const [leads, events] = await Promise.all([
+    request(`leads?select=*&phone=eq.${key}`),
+    request(`events?select=*&lead_phone=eq.${key}&order=created_at.asc`),
+  ]);
+  return { lead: leads[0] || null, events };
+}
+
 export function setStage(phone, stage) {
   return request(`leads?phone=eq.${encodeURIComponent(phone)}`, { method: "PATCH", body: { crm_stage: stage } });
 }

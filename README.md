@@ -125,6 +125,28 @@ Every send and every stage click writes real rows to Supabase. To go back to the
 
 Click any row on the board, or focus it and press Enter, to open that lead's detail drawer. The address bar updates to something like `http://localhost:3000/#lead=+919800000004`. Reloading the page, or sharing that link, opens the same lead.
 
+## StayNear demo site
+
+`demo-site/` is a made-up student-housing marketplace called StayNear, styled to match this dashboard. It is the student's side of the demo. What a student does there shows up on the board within seconds.
+
+**Run it.** Start the same local server at the repo root (`python -m http.server 8000`) and open http://localhost:8000/demo-site/. The site must be served from the repo root because it imports `../js/config.js`, `../js/db.js`, `../js/signal.js` and `../js/scoring.js`. The header has an "Open Intent Radar" link, and the board's footer links back to the site.
+
+**How it connects.**
+
+- **Sign-in** (name and an international phone number, checked with the same `PHONE_PATTERN` as the board) creates the lead if the phone is new: `crm_stage` "new", owner picked by the board's round-robin `nextOwner`. An existing phone is left alone.
+- **Tracking.** Until someone signs in nothing is sent, and a banner asks them to sign in. After that `demo-site/tracker.js` writes one `events` row per action: source `web`, the visitor's phone, one of `listing_view`, `room_saved`, `price_view`, `enquiry_started`, and the text "Tracked from demo site: <property>". Each type is sent at most once per property per browser session, a repeat within 500 ms is ignored, and saving only counts when a room is turned on. A failed write is retried once after 2 seconds; if that fails too, a small note appears and the site keeps working. The next visit tries again.
+- **Enquiries** go through `sendMessage` from `js/signal.js` as a WhatsApp message, so Gemini reads them through n8n (or the local rules if n8n is down). The thank-you screen says which reader it was.
+- **Presenter view.** Press **D** on any page. A panel marked "Presenter view, not shown to students" shows the signed-in visitor's live score, bucket, flags, reasons and next best action. It runs `scoreLead` from `js/scoring.js` unchanged and refreshes every 4 seconds. "Reset demo visitor" in the panel signs out and clears everything StayNear stored, so the demo can start again.
+
+The Supabase URL and publishable key come only from `js/config.js`. The site has no keys of its own.
+
+All pictures are original SVG illustrations in `demo-site/art.js`. To use real photos instead:
+
+1. Put the file in `demo-site/images/`, named `<property-id>-<1 to 4>.jpg` or `.webp`, for example `canal-quarter-1.jpg`.
+2. Add the file name to `demo-site/images/photos.json`, for example `["canal-quarter-1.jpg"]`. Only listed files are loaded, so missing photos never cause errors.
+
+Photos must be royalty-free or your own. Never copy pictures from another company's website.
+
 ## Configuration
 
 `js/config.js` holds three values:

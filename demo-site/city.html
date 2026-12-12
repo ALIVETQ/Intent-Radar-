@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121514">
+  <title>Student rooms · StayNear</title>
+  <meta name="description" content="Student rooms by city on StayNear, a demo site. All listings are made up.">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="components.css">
+</head>
+<body>
+  <header id="site-header" class="site-header"></header>
+
+  <main id="main" class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="index.html">Home</a></li>
+        <li><a id="crumb-country" href="index.html">United Kingdom</a></li>
+        <li aria-current="page" id="crumb-city">City</li>
+      </ol>
+    </nav>
+
+    <div class="listing-head">
+      <div>
+        <h1 id="city-title" class="reveal">Student rooms</h1>
+        <p class="label" id="result-count" role="status" aria-live="polite"></p>
+      </div>
+      <div class="toolbar">
+        <button class="button button-outline filter-toggle" type="button" id="filter-toggle" aria-expanded="false" aria-controls="filters">Filters</button>
+        <label class="visually-hidden" for="sort">Sort by</label>
+        <select id="sort" class="select">
+          <option value="recommended">Recommended</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
+          <option value="rating">Rating: high to low</option>
+        </select>
+        <div class="view-toggle" role="group" aria-label="Layout">
+          <button type="button" data-view="grid" aria-pressed="true">Grid</button>
+          <button type="button" data-view="list" aria-pressed="false">List</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="listing-layout">
+      <div class="sheet-scrim" id="sheet-scrim" hidden></div>
+      <aside class="filters" id="filters" aria-label="Filters">
+        <div class="filters-head">
+          <h2 class="label">Filters</h2>
+          <button class="icon-button" type="button" id="filters-close" aria-label="Close filters">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <form id="filter-form" class="filter-form">
+          <div class="field">
+            <label class="label" for="f-university">University</label>
+            <select id="f-university" name="university" class="select"><option value="">Any university</option></select>
+          </div>
+          <div class="field">
+            <label class="label" for="f-room">Room type</label>
+            <select id="f-room" name="room" class="select"><option value="">Any room type</option></select>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label class="label" for="f-price">Price per week, up to</label>
+              <output id="f-price-out" for="f-price" class="price-out"></output>
+            </div>
+            <input id="f-price" name="price" type="range" step="5">
+          </div>
+          <div class="field">
+            <label class="label" for="f-movein">Move in by</label>
+            <input id="f-movein" name="movein" type="date" class="input">
+          </div>
+          <div class="field switch-field">
+            <label class="label" for="f-new">New properties only</label>
+            <input id="f-new" name="isNew" type="checkbox" role="switch" class="switch">
+          </div>
+          <button type="reset" class="button button-outline">Clear filters</button>
+        </form>
+      </aside>
+
+      <section class="results" aria-labelledby="city-title">
+        <ul class="cards" id="cards" data-view="grid"></ul>
+        <div class="empty" id="empty" hidden>
+          <div id="empty-art"></div>
+          <p class="done-title" id="empty-title">No rooms match these filters.</p>
+          <p class="muted" id="empty-text">Try a higher price or a later move-in date.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="site-footer" class="site-footer"></footer>
+  <script type="module" src="city.js"></script>
+</body>
+</html>

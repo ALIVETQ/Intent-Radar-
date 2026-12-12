@@ -36,7 +36,10 @@
           <p class="label meta"><span data-count="All">–</span> leads · <span id="signal-count">–</span> signals</p>
         </div>
         <div class="head-side">
-          <p id="live" class="live label"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Live · Syncing</span></p>
+          <div class="head-status">
+            <p id="live" class="live label"><span class="live-dot" aria-hidden="true"></span><span id="live-text">Live · Syncing</span></p>
+            <a class="button button-link label" href="demo-site/index.html" target="_blank" rel="noopener" aria-label="Open demo site (StayNear, opens in a new tab)">Open demo site</a>
+          </div>
           <nav class="views" aria-label="View">
             <button class="view-option label" type="button" data-view="board" aria-pressed="true">Board</button>
             <button class="view-option label" type="button" data-view="radar" aria-pressed="false">Radar</button>
@@ -119,6 +122,10 @@
         <p id="board-state-text" class="board-state-text" role="status"></p>
         <button id="board-state-retry" class="button" type="button" data-retry hidden>Retry</button>
       </div>
+
+      <footer class="board-foot">
+        <a class="label" href="demo-site/index.html" target="_blank" rel="noopener">StayNear demo site</a>
+      </footer>
     </main>
   </div>
 

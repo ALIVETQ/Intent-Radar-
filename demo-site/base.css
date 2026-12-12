@@ -1,0 +1,157 @@
+/* Reset, type, layout and page chrome. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Components set display values, so the hidden attribute must win over them. */
+[hidden] { display: none !important; }
+
+html { scrollbar-gutter: stable; scrollbar-color: var(--line-2) transparent; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(60% 50% at 70% 100%, rgba(212, 255, 60, .07), transparent 70%) fixed, var(--bg);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.55 var(--font-body);
+  overflow-x: hidden;
+}
+
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 400; letter-spacing: -.02em; line-height: 1.08; }
+h1 { font-size: clamp(32px, 4.5vw, var(--fs-title)); }
+h2 { font-size: clamp(26px, 3.2vw, 34px); }
+p { margin: 0; }
+a { color: var(--ink); text-underline-offset: 3px; }
+a:hover { color: var(--lime); }
+svg { display: block; }
+
+::selection { background: var(--lime); color: var(--bg); }
+
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: var(--r); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.label {
+  margin: 0;
+  font: 400 var(--fs-label)/1.4 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.highlight {
+  padding: 0 .15em;
+  border-radius: var(--r);
+  background: var(--lime);
+  color: var(--bg);
+}
+
+.muted { color: var(--muted); }
+.small { font-size: var(--fs-small); }
+
+.container { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
+.page { max-width: var(--max); margin: 0 auto; padding: 20px var(--gutter) 0; }
+.section { max-width: var(--max); margin: 0 auto; padding: 72px var(--gutter) 0; }
+.section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.section-head .label { margin-bottom: 8px; }
+
+/* ---------- Header ---------- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: var(--header-h);
+  background: rgba(18, 21, 20, .82);
+  border-bottom: 1px solid var(--line);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: var(--max);
+  min-height: var(--header-h);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font: 400 var(--fs-wordmark)/1 var(--font-display);
+  letter-spacing: -.02em;
+  text-decoration: none;
+}
+
+.brand em { color: var(--lime); }
+.brand svg { width: 26px; height: 26px; }
+.brand:hover { color: var(--ink); }
+
+.account { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.hello { font: 400 var(--fs-label)/1.4 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 60;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--lime);
+  color: var(--bg);
+}
+
+.skip:focus { top: 10px; }
+
+/* ---------- Footer and demo note ---------- */
+
+.site-footer { margin-top: 96px; border-top: 1px solid var(--line); }
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 32px var(--gutter) 96px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.footer-note { color: var(--lime); }
+
+.demo-note {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 30;
+  padding: 6px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: rgba(25, 27, 29, .92);
+  color: var(--muted);
+  font: 400 var(--fs-label)/1.4 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* ---------- Entrance animation ---------- */
+
+.reveal { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

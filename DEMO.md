@@ -63,6 +63,18 @@ Say: "A first message from a stranger becomes a scored lead with a budget and a 
 
 Say: "CRM stage changes the weight of everything she did before. The same behaviour counts more once her visa is granted."
 
+## Demo site: a student's visit, live (3 minutes)
+
+Set up: the board (http://localhost:8000/) on the left half of the screen, StayNear (http://localhost:8000/demo-site/) on the right. On StayNear, press **D** to open the presenter view, then click "Reset demo visitor" so you start clean. Use a phone number that is not in the database yet, for example +447700900123.
+
+1. **Signed out, nothing is tracked (20 s).** Point to the banner: "Sign in so StayNear can track your activity." Browse a city. The board does not change.
+2. **Sign in (25 s).** Sign in with a name and the new number. A new lead appears on the board within a few seconds as stage "new", with an owner already assigned. The presenter view shows score 0.
+3. **Browse like a student (50 s).** Open two properties, save one, open its price breakdown, then open "Enquire" and close it. Each action adds one web event, and the presenter view moves within 4 seconds: viewed listings, saved a room, viewed prices, started an enquiry. Click save twice quickly or reopen the same property: the score does not move, because each action counts once per property.
+4. **Send the enquiry (45 s).** Open "Enquire" again and send "I need a room within a week". The thank-you screen says "Read by Gemini". Within 4 seconds the presenter view shows **High** with the flag **urgent move-in** and the next action "Call within 2 hours". On the board the same lead jumps into High.
+5. **Close the loop (40 s).** Open the lead on the board. The drawer shows the same reasons and the WhatsApp message Gemini read. That is the whole story: a student's clicks and one message, turned into who to call first.
+
+If n8n is down, step 4 says "Read by the built-in reader (n8n unavailable)". The score and the urgent move-in flag are the same, because the local rules read the same fields.
+
 ## If something breaks
 
 - **The read-out says LOCAL RULES (webhook unavailable).** n8n did not answer within 10 seconds, so the page read the message with its built-in keyword rules and saved it itself. The demo still works. Say so, and carry on.

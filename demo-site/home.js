@@ -1,21 +1,31 @@
 import { COUNTRIES, CITIES, UNIVERSITIES, PROPERTIES, propertiesIn, propertyById, fromPrice, fromOldPrice } from "./data.js";
 import { $, mountChrome, propertyCard, wireSaveButtons, openEnquiry } from "./ui.js";
-import { citySkyline, heroSkyline, icon, loadPhotos } from "./art.js";
+import { citySkyline, heroLayer, icon, loadPhotos } from "./art.js";
+import { setupMotion, revealOnScroll } from "./motion.js";
 
 mountChrome();
 await loadPhotos();
 
-$("#hero-sky").innerHTML = `
-  <div class="layer" style="--speed:160s;opacity:.7">${heroSkyline("far")}</div>
-  <div class="layer" style="--speed:90s">${heroSkyline("near")}</div>`;
+/* ---------- Hero skyline: far, middle and near layers, each two identical panels for a seamless loop ---------- */
 
+const SKY = [["far", 240], ["mid", 150], ["near", 90]];
+const panel = ({ svg, spots }) => `<div class="sky-panel">${svg}${spots.map(s =>
+  `<span class="sky-win" style="left:${s.left}%;top:${s.top}%;--tw:${s.duration}s;--td:${s.delay}s"></span>`).join("")}</div>`;
+$("#hero-sky").insertAdjacentHTML("beforeend", SKY.map(([name, seconds]) => {
+  const art = panel(heroLayer(name));
+  return `<div class="sky-layer sky-${name}"><div class="sky-track" style="--speed:${seconds}s">${art}${art}</div></div>`;
+}).join(""));
+
+// The HTML already shows these numbers; this keeps them right if the data changes.
 const listedCities = new Set(PROPERTIES.map(p => p.city));
-$("#stats").innerHTML = [
-  `<strong>${PROPERTIES.length}</strong> demo homes`,
-  `<strong>${listedCities.size}</strong> cities`,
-  `<strong>${Object.values(UNIVERSITIES).flat().length}</strong> universities`,
-  `Updated live`,
-].map(s => `<li>${s}</li>`).join("");
+const totals = [PROPERTIES.length, listedCities.size, Object.values(UNIVERSITIES).flat().length];
+$("#stats").querySelectorAll("[data-count-to]").forEach((node, i) => {
+  node.dataset.countTo = totals[i];
+  node.textContent = totals[i];
+  node.style.setProperty("--w", `${String(totals[i]).length}ch`);
+});
+
+setupMotion();
 
 /* ---------- Country tabs and city cards ---------- */
 
@@ -28,12 +38,13 @@ function renderCities(countryId) {
   grid.innerHTML = country.cities.map((slug, i) => {
     const city = CITIES[slug];
     const count = propertiesIn(slug).length;
-    return `<a class="city-card reveal${count ? "" : " is-empty"}" style="--i:${i}" href="city.html?city=${slug}">
+    return `<div class="city-cell scroll-reveal"><a class="city-card${count ? "" : " is-empty"}" href="city.html?city=${slug}">
       ${citySkyline(slug, city.name)}
       <span class="city-name">${city.name}</span>
       <span class="city-tag label">${count ? `${count} homes` : "Coming soon"}</span>
-    </a>`;
+    </a></div>`;
   }).join("");
+  revealOnScroll(grid.children);
 }
 
 function selectTab(button, focus) {
@@ -76,6 +87,8 @@ $("#trending").addEventListener("click", event => {
   if (enquire) openEnquiry(propertyById(enquire.dataset.enquire), enquire);
 });
 wireSaveButtons($("#trending"), propertyById);
+$("#trending").querySelectorAll(".card").forEach(card => card.classList.add("scroll-reveal"));
+revealOnScroll($("#trending").children);
 
 /* ---------- How it works and demo quotes ---------- */
 
@@ -83,7 +96,7 @@ $("#steps").innerHTML = [
   ["search", "Search near campus", "Type your city or university and see homes ranked by distance."],
   ["heart", "Save and compare", "Keep a shortlist, check room types and the full price breakdown."],
   ["chat", "Enquire in a minute", "Send one short form and an adviser calls you back."],
-].map(([name, title, text], i) => `<li class="step reveal" style="--i:${i}">${icon(name)}<p class="label">Step ${i + 1}</p><h3>${title}</h3><p>${text}</p></li>`).join("");
+].map(([name, title, text], i) => `<li class="step scroll-reveal">${icon(name)}<p class="label">Step ${i + 1}</p><h3>${title}</h3><p>${text}</p></li>`).join("");
 
 $("#quotes").innerHTML = [
   ["I picked a studio ten minutes from my lab and booked it from Pune.", "Riya S.", "MSc student, Manchester"],
@@ -91,6 +104,8 @@ $("#quotes").innerHTML = [
   ["My dad liked seeing the deposit terms before we called anyone.", "Mei L.", "MA student, London"],
 ].map(([quote, name, role]) => `<li><figure class="quote"><blockquote>“${quote}”</blockquote>
   <figcaption><span class="avatar" aria-hidden="true">${name[0]}</span><span><strong>${name}</strong><br><span class="label">${role}</span></span></figcaption></figure></li>`).join("");
+$("#quotes").querySelectorAll("li").forEach(li => li.classList.add("scroll-reveal"));
+revealOnScroll([...$("#steps").children, ...$("#quotes").children]);
 
 /* ---------- Search ---------- */
 

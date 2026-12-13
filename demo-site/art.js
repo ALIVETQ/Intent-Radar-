@@ -34,75 +34,6 @@ function blocks(rand, fill, count, minH, maxH, y = 200, x0 = -10, x1 = 410) {
   return out;
 }
 
-function windows(rand, count, area) {
-  let out = "";
-  for (let i = 0; i < count; i++) {
-    const x = area.x + rand() * area.w;
-    const y = area.y + rand() * area.h;
-    out += rect(x.toFixed(1), y.toFixed(1), 2.4, 2.4, GOLD, `opacity="${(.35 + rand() * .5).toFixed(2)}"`);
-  }
-  return out;
-}
-
-/* ---------- Landmark shapes, used only by the hero banner silhouettes ---------- */
-
-const NEAR = "var(--art-detail)";
-const RIM = "var(--art-detail-2)";  // line work on the wheel, crane and bridge
-const SUN = GOLD;
-
-const rim = () => "";
-const lit = (x, y, rand, n = 2) => Array.from({ length: n }, (_, i) =>
-  rect((x + i * 6).toFixed(1), y.toFixed(1), 3, 4, SUN, `opacity="${(.5 + rand() * .3).toFixed(2)}"`)).join("");
-
-// Landmark shapes, baseline y = 200. f = fill; side = which edge faces the light ("l", "r" or none).
-const L = {
-  clockTower: (x, h, f, side) => `${rect(x, 200 - h, 16, h, f)}${rim(x, 200 - h, 16, h, side)}
-    <path d="M${x - 2} ${200 - h} L${x + 8} ${174 - h} L${x + 18} ${200 - h}Z" fill="${f}"/>
-    <circle cx="${x + 8}" cy="${211 - h}" r="4.5" fill="${CREAM}" opacity=".9"/><path d="M${x + 8} ${211 - h} v-3 M${x + 8} ${211 - h} h2.5" stroke="${NEAR}" stroke-width="1"/>`,
-  spire: (x, h, f, side) => `${rect(x, 200 - h * .55, 14, h * .55, f)}${rim(x, 200 - h * .55, 14, h * .55, side)}<path d="M${x} ${200 - h * .55} L${x + 7} ${200 - h} L${x + 14} ${200 - h * .55}Z" fill="${f}"/>`,
-  tower: (x, w, h, f, side) => `${rect(x, 200 - h, w, h, f)}${rim(x, 200 - h, w, h, side)}${rect(x + w / 2 - 1, 186 - h, 2, 14, f)}`,
-  wheel: (x, r, f) => { const cy = 196 - r;
-    const pods = Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return `<circle cx="${(x + r * Math.cos(a)).toFixed(1)}" cy="${(cy + r * Math.sin(a)).toFixed(1)}" r="2.2" fill="${RIM}" opacity=".7"/>`; }).join("");
-    return `<g fill="none"><circle cx="${x}" cy="${cy}" r="${r}" stroke="${RIM}" stroke-opacity=".55" stroke-width="2"/>
-      <g stroke="${RIM}" stroke-opacity=".25" stroke-width="1">${[0, 36, 72, 108, 144].map(a => { const t = a * Math.PI / 180; return `<line x1="${(x - r * Math.cos(t)).toFixed(1)}" y1="${(cy - r * Math.sin(t)).toFixed(1)}" x2="${(x + r * Math.cos(t)).toFixed(1)}" y2="${(cy + r * Math.sin(t)).toFixed(1)}"/>`; }).join("")}</g>
-      <path d="M${x - 14} 200 L${x} ${cy} L${x + 14} 200" stroke="${f}" stroke-width="4"/></g>${pods}<circle cx="${x}" cy="${cy}" r="3" fill="${f}"/>`; },
-  rotunda: (x, w, h, f, side, rand) => `<rect x="${x}" y="${200 - h}" width="${w}" height="${h}" rx="${w / 2.4}" fill="${f}"/>${rim(x + 3, 200 - h + 10, w - 6, h - 10, side)}
-    ${Array.from({ length: Math.floor((h - 16) / 11) }, (_, i) => rect(x + 3, 200 - h + 14 + i * 11, w - 6, 1.5, RIM, 'opacity=".18"')).join("")}
-    ${lit(x + 6, 200 - h + 30, rand, 2)}${lit(x + 10, 200 - h + 63, rand, 1)}`,
-  crane: (x, h, f) => `<g fill="none" stroke="${f}"><path d="M${x} 200 V${200 - h}" stroke-width="4"/><path d="M${x - 22} ${200 - h} H${x + 66}" stroke-width="3"/>
-    <path d="M${x} ${188 - h} L${x - 22} ${200 - h} M${x} ${188 - h} L${x + 66} ${200 - h}" stroke="${RIM}" stroke-opacity=".4" stroke-width="1"/>
-    <path d="M${x + 50} ${200 - h} V${222 - h}" stroke="${RIM}" stroke-opacity=".5" stroke-width="1"/></g>${rect(x + 47, 222 - h, 6, 5, f)}${rect(x - 22, 202 - h, 10, 8, f)}`,
-  domeHall: (x, w, h, f, side) => `${rect(x, 200 - h, w, h, f)}${rim(x, 200 - h, w, h, side)}
-    <path d="M${x + w * .2} ${200 - h} A${w * .3} ${w * .3} 0 0 1 ${x + w * .8} ${200 - h}Z" fill="${f}"/>${rect(x + w / 2 - 2, 200 - h - w * .3 - 9, 4, 10, f)}
-    ${Array.from({ length: 6 }, (_, i) => rect(x + 6 + i * ((w - 14) / 5), 200 - h + 8, 2, h - 12, NEAR, 'opacity=".35"')).join("")}`,
-  bridge: (x1, x2, f) => { const mid = (x1 + x2) / 2;
-    const hangers = Array.from({ length: 13 }, (_, i) => { const hx = x1 + 8 + i * (x2 - x1 - 16) / 12, t = (hx - x1) / (x2 - x1), cy = 106 + 60 * (1 - (2 * t - 1) ** 2); return `<line x1="${hx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${hx.toFixed(1)}" y2="168"/>`; }).join("");
-    return `<path d="M0 200 V160 Q${x1 - 30} 150 ${x1 - 4} 168 L${x1 - 4} 200Z M400 200 V158 Q${x2 + 30} 150 ${x2 + 4} 168 L${x2 + 4} 200Z" fill="${f}"/>
-      ${rect(x1 - 5, 104, 10, 66, f)}${rect(x2 - 5, 104, 10, 66, f)}${rim(x1 - 5, 104, 10, 66, "l")}${rim(x2 - 5, 104, 10, 66, "r")}${rect(x1 - 4, 132, 8, 2, RIM, 'opacity=".4"')}${rect(x2 - 4, 132, 8, 2, RIM, 'opacity=".4"')}
-      <g fill="none" stroke="${RIM}"><path d="M${x1 - 30} 160 Q${x1 - 14} 150 ${x1} 106 Q${mid} 184 ${x2} 106 Q${x2 + 14} 150 ${x2 + 30} 160" stroke-opacity=".85" stroke-width="2"/>
-      <g stroke-opacity=".4" stroke-width=".8">${hangers}</g></g>${rect(x1 - 30, 168, x2 - x1 + 60, 4, f)}`; },
-  ridge: (x, w, h, f) => `<path d="M${x} 200 L${x} ${200 - h * .4} L${x + w * .15} ${200 - h * .7} L${x + w * .32} ${200 - h * .9} L${x + w * .5} ${200 - h} L${x + w * .72} ${200 - h * .85} L${x + w * .88} ${200 - h * .55} L${x + w} ${200 - h * .3} L${x + w} 200Z" fill="${f}"/>`,
-  castle: (x, w, h, base, f, side) => { const top = base - h;
-    const crenels = Array.from({ length: Math.floor(w / 8) }, () => "h4 v-4 h4 v4").join(" ");
-    return `<path d="M${x} ${base} V${top} ${crenels} V${base}Z" fill="${f}"/>${rim(x, top, w, h, side)}
-      ${rect(x + w * .58, top - 22, 16, 22, f)}<path d="M${x + w * .58} ${top - 22} h4 v-4 h4 v4 h4 v-4 h4 v4" fill="${f}"/>`; },
-  longHall: (x, w, h, f, side, rand) => `${rect(x, 200 - h, w, h, f)}${rim(x, 200 - h, w, h, side)}<path d="M${x - 4} ${200 - h} L${x + 14} ${186 - h} H${x + w - 14} L${x + w + 4} ${200 - h}Z" fill="${f}"/>
-    ${lit(x + 12, 200 - h + 12, rand, 3)}${lit(x + w - 34, 200 - h + 12, rand, 2)}`,
-  hill: (x, w, h, f) => `<path d="M${x} 200 Q${x + w / 2} ${200 - h * 2} ${x + w} 200Z" fill="${f}"/>`,
-};
-
-// One landmark group per city, drawn as sand silhouettes in the hero banner.
-const CITY_RECIPES = {
-  london:     { mid: (f, s, r) => L.clockTower(132, 122, f, s) + L.wheel(226, 40, f) + L.tower(96, 22, 84, f, s) },
-  birmingham: { mid: (f, s, r) => L.rotunda(186, 34, 124, f, s, r) + L.tower(240, 24, 98, f, s) + L.tower(142, 20, 80, f, s) },
-  manchester: { mid: (f, s, r) => L.tower(164, 26, 146, f, s) + L.crane(214, 108, f) + L.tower(120, 18, 74, f, s) },
-  leeds:      { mid: (f, s, r) => L.domeHall(140, 74, 58, f, s) + L.clockTower(246, 106, f, s) },
-  bristol:    { mid: (f, s, r) => L.bridge(122, 278, f) },
-  glasgow:    { mid: (f, s, r) => L.crane(110, 112, f) + L.spire(210, 128, f, s) + L.tower(258, 20, 82, f, s) },
-  edinburgh:  { mid: (f, s, r) => L.ridge(70, 220, 78, f) + L.castle(118, 104, 34, 138, f, s) + L.spire(292, 110, f, s) },
-  nottingham: { mid: (f, s, r) => L.hill(70, 170, 22, f) + L.longHall(104, 112, 62, f, s, r) + L.spire(234, 126, f, s) },
-};
-
 // City cards: the city's own photo if listed in images/photos.json (cities/<slug>.*), else the shared cities/all.*, else a flat fill.
 export function citySkyline(slug, name) {
   for (const ext of ["webp", "jpg", "png"]) {
@@ -117,16 +48,57 @@ export function citySkyline(slug, name) {
   return `<span class="art city-fill" aria-hidden="true"></span>`;
 }
 
-// A wide panorama drawn twice side by side, so the hero can scroll it in a seamless loop.
-export function heroSkyline(layer) {
-  const rand = seeded(`hero-${layer}`);
-  const fill = layer === "far" ? "var(--art-sil-far)" : "var(--art-sil-near)";
-  let panel = "";
-  const slugs = Object.keys(CITY_RECIPES);
-  for (let i = 0; i < 4; i++) {
-    panel += `<g transform="translate(${i * 400} 0)">${blocks(rand, fill, 22, layer === "far" ? 40 : 18, layer === "far" ? 110 : 60)}${layer === "far" ? CITY_RECIPES[slugs[i * 2 % slugs.length]].mid(fill, null, seeded(`hero-${i}`)) : windows(rand, 18, { x: 0, y: 160, w: 400, h: 34 })}</g>`;
+/* ---------- Home hero skyline ---------- */
+
+// Three generic skyline layers (far, middle, near), drawn in a 1600 x 200 panel with the baseline at y = 200.
+// Original block shapes only, no real buildings. Colours are palette tokens, so they follow the light and dark themes.
+const HERO_LAYERS = {
+  far:  { fill: "var(--art-hero-far)", count: 26, minW: 44, maxW: 92, minH: 92, maxH: 192, windows: 0 },
+  mid:  { fill: "var(--art-hero-mid)", count: 34, minW: 32, maxW: 70, minH: 58, maxH: 142, windows: 6 },
+  near: { fill: "var(--art-hero-near)", count: 44, minW: 22, maxW: 58, minH: 22, maxH: 88, windows: 8 },
+};
+
+function roof(rand, x, top, w, fill) {
+  const kind = rand();
+  if (kind < .22) return `<path d="M${x} ${top} L${(x + w / 2).toFixed(1)} ${(top - w * .32).toFixed(1)} L${x + w} ${top}Z" fill="${fill}"/>`;
+  if (kind < .32) return `<path d="M${(x + w * .2).toFixed(1)} ${top} A${(w * .3).toFixed(1)} ${(w * .3).toFixed(1)} 0 0 1 ${(x + w * .8).toFixed(1)} ${top}Z" fill="${fill}"/>`;
+  if (kind < .42) return rect((x + w / 2 - 1).toFixed(1), (top - 14).toFixed(1), 2, 14, fill);
+  return "";
+}
+
+// Returns the panel's SVG and the lit-window spots as percentages of the panel, for HTML twinkle dots.
+export function heroLayer(name) {
+  const spec = HERO_LAYERS[name];
+  const rand = seeded(`hero-layer-${name}`);
+  const lit = [];
+  let shapes = "";
+  let x = -6;
+  for (let i = 0; i < spec.count && x < 1606; i++) {
+    const w = +(spec.minW + rand() * (spec.maxW - spec.minW)).toFixed(1);
+    const h = +(spec.minH + rand() * (spec.maxH - spec.minH)).toFixed(1);
+    const top = +(200 - h).toFixed(1);
+    const left = +x.toFixed(1);
+    shapes += rect(left, top, w, h, spec.fill) + roof(rand, left, top, w, spec.fill);
+    if (name === "near" && rand() < .18) {
+      const r = 8 + rand() * 9;
+      shapes += `<circle cx="${(left + w + 2).toFixed(1)}" cy="${(200 - r * 1.1).toFixed(1)}" r="${r.toFixed(1)}" fill="${spec.fill}"/>`;
+    }
+    if (h > 40 && left > 10 && left + w < 1590) lit.push({ x: left + 5 + rand() * (w - 12), y: top + 8 + rand() * (h - 24) });
+    x += w + rand() * 6;
   }
-  return `<svg viewBox="0 0 3200 200" preserveAspectRatio="xMinYMax slice" aria-hidden="true">${panel}<g transform="translate(1600 0)">${panel}</g></svg>`;
+  // A few lit windows, picked with the same seeded random so the art is the same on every visit.
+  const spots = [];
+  for (let i = 0; i < spec.windows && lit.length; i++) {
+    const spot = lit.splice(Math.floor(rand() * lit.length), 1)[0];
+    spots.push({
+      left: +(spot.x / 16).toFixed(2),
+      top: +(spot.y / 2).toFixed(2),
+      duration: +(5 + rand() * 7).toFixed(1),
+      delay: -(+(rand() * 10).toFixed(1)),
+    });
+  }
+  const svg = `<svg viewBox="0 0 1600 200" preserveAspectRatio="none" focusable="false">${shapes}</svg>`;
+  return { svg, spots };
 }
 
 /* ---------- Room interiors (400 x 250) ---------- */

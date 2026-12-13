@@ -109,10 +109,13 @@
   --art-street:   var(--sand);
   --art-river:    #BFD3C6;
   --art-block:    #CDBFA6;
-  --art-sil-far:  #E6DCC9;         /* hero banner silhouettes */
-  --art-sil-near: #DCCFB8;
-  --art-detail:   #CDBFA6;
-  --art-detail-2: #B9AA8F;
+  --art-detail-2: #B9AA8F;         /* empty-state line art */
+  /* StayNear home hero: three skyline layers, lit windows and the glow behind the headline. */
+  --art-hero-far:    #E4DAC6;      /* sand */
+  --art-hero-mid:    #D5D8C4;      /* sand with a little green */
+  --art-hero-near:   #C3CEBA;      /* pale leaf */
+  --art-hero-window: var(--coral);
+  --hero-glow:       rgba(242, 138, 102, .24);
 }
 
 /* ---- Dark theme ---- */
@@ -195,10 +198,12 @@
   --art-street:   #2C3B33;
   --art-river:    #23423A;
   --art-block:    #33443A;
-  --art-sil-far:  #1B2620;
-  --art-sil-near: #22302A;
-  --art-detail:   #2C3B33;
   --art-detail-2: #3A4B42;
+  --art-hero-far:    #19251F;
+  --art-hero-mid:    #1F2F27;
+  --art-hero-near:   #273A30;
+  --art-hero-window: #F2A65E;      /* warm amber */
+  --hero-glow:       rgba(226, 180, 85, .13);
 }
 
 /* Colour change when the user switches theme (js/theme.js adds the class for a moment). */

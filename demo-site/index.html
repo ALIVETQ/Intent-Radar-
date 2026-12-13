@@ -27,12 +27,12 @@
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-sky" id="hero-sky"></div>
+      <div class="hero-sky" id="hero-sky" aria-hidden="true"><div class="hero-glow"></div></div>
       <div class="hero-inner">
-        <p class="label reveal">Student homes · UK and beyond</p>
-        <h1 id="hero-title" class="reveal" style="--i:1">Live <span class="highlight">near</span> the lecture hall.</h1>
-        <p class="hero-sub reveal" style="--i:2">Rooms a short walk from campus, with the price per week shown up front.</p>
-        <form class="search reveal" style="--i:3" id="search" role="search" novalidate>
+        <p class="label rise">Student homes · UK and beyond</p>
+        <h1 id="hero-title"><span class="word rise" style="--i:1">Live</span> <span class="word rise" style="--i:2"><span class="highlight hl"><span class="hl-base">near</span><span class="hl-fill" aria-hidden="true"><span>near</span></span></span></span> <span class="word rise" style="--i:3">the</span> <span class="word rise" style="--i:4">lecture</span> <span class="word rise" style="--i:5">hall.</span></h1>
+        <p class="hero-sub rise" style="--i:6">Rooms a short walk from campus, with the price per week shown up front.</p>
+        <form class="search rise" style="--i:7" id="search" role="search" novalidate>
           <label class="visually-hidden" for="search-input">City or university</label>
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           <input id="search-input" list="search-options" placeholder="Search a city or university" autocomplete="off">
@@ -40,10 +40,24 @@
           <button class="button button-primary" type="submit">Search homes</button>
         </form>
         <p class="search-message" id="search-message" role="status"></p>
+        <div class="near-route rise" style="--i:8" role="img" aria-label="Illustration: a home and a campus joined by a short walking route, about 6 minutes">
+          <svg viewBox="0 0 320 84" aria-hidden="true" focusable="false">
+            <path class="route-line" d="M46 62 C110 2 210 2 274 62" />
+            <g class="route-home"><path d="M16 66 V46 L32 33 L48 46 V66Z" /><path d="M28 66 V55 H36 V66" /></g>
+            <g class="route-campus"><path d="M268 44 L290 32 L312 44Z" /><path d="M272 66 V46 M282 66 V46 M298 66 V46 M308 66 V46 M268 66 H312" /></g>
+          </svg>
+          <span class="route-dot" aria-hidden="true"></span>
+          <span class="route-chip label" aria-hidden="true">6 min walk</span>
+        </div>
       </div>
     </section>
 
-    <div class="stats"><ul class="label" id="stats"></ul></div>
+    <div class="stats rise" style="--i:9"><ul class="label" id="stats">
+      <li><strong data-count-to="12" style="--w:2ch">12</strong> demo homes</li>
+      <li><strong data-count-to="4" style="--w:1ch">4</strong> cities</li>
+      <li><strong data-count-to="10" style="--w:2ch">10</strong> universities</li>
+      <li>Updated live</li>
+    </ul></div>
 
     <section class="section" aria-labelledby="cities-title">
       <div class="section-head">

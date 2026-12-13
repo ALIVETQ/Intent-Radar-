@@ -45,7 +45,15 @@ function setupCountUp() {
   const numbers = strip ? [...strip.querySelectorAll("[data-count-to]")] : [];
   if (!numbers.length || reduce.matches || !("IntersectionObserver" in window)) return;
   const finish = () => numbers.forEach(n => { n.textContent = n.dataset.countTo; });
-  numbers.forEach(n => { n.textContent = "0"; });
+  // Screen readers get the real number at once; only the visible digits count up.
+  numbers.forEach(n => {
+    const real = document.createElement("span");
+    real.className = "visually-hidden";
+    real.textContent = n.dataset.countTo;
+    n.setAttribute("aria-hidden", "true");
+    n.before(real);
+    n.textContent = "0";
+  });
 
   const observer = new IntersectionObserver(entries => {
     if (!entries.some(e => e.isIntersecting)) return;

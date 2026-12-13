@@ -1,4 +1,5 @@
 import { getLeads, getEvents, setStage, addEvent } from "./db.js";
+import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
 import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
 import { createDrawer } from "./drawer.js";
@@ -12,6 +13,8 @@ const LIVE_TICK_MS = 1000;
 const app = document.querySelector(".app");
 const live = document.getElementById("live");
 const liveText = document.getElementById("live-text");
+
+initTheme();
 const signalCount = document.getElementById("signal-count");
 const rowsEl = document.getElementById("rows");
 const skeletonEl = document.getElementById("skeleton");

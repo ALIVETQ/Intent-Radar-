@@ -1,7 +1,8 @@
 /* Colour palette shared by Intent Radar (index.html) and the StayNear demo site (demo-site/).
    This is the only place colours are defined; both apps load it before their own stylesheet.
-   A light theme: cream surfaces, forest green text and panels, coral as the accent fill.
-   Contrast notes are WCAG ratios on --bg (cream) unless stated. */
+   Light (default): cream surfaces, forest green text and panels, coral as the accent fill.
+   Dark: set by data-theme="dark" on <html> (see js/theme.js); the same role names, new values.
+   Contrast notes are WCAG ratios on --bg unless stated. */
 
 :root {
   color-scheme: light;
@@ -73,7 +74,159 @@
   --scrim:       rgba(31, 58, 45, .35);
   --scrim-heavy: rgba(31, 58, 45, .85);
   --shadow:      0 10px 30px rgba(31, 58, 45, .12);
+
+  /* ---- Component roles ---- */
+  --field-bg:      var(--cream-2);
+  --field-ink:     var(--forest);
+  --field-muted:   var(--sage);      /* placeholders and counters inside fields */
+  --positive-bar:  var(--coral);     /* breakdown bars for points gained */
+  --blip-ring:     var(--forest);    /* 1px ring so pale blips reach 3:1 on cream */
+  --badge-bg:      var(--forest);    /* the "New" badge */
+  --badge-ink:     var(--cream);
+  --photo-fill:    var(--leaf);      /* city cards without a photo */
+  --photo-ink:     var(--cream);     /* text over photos */
+  --photo-scrim:   rgba(31, 58, 45, .85);
+  --photo-scrim-2: rgba(31, 58, 45, .55);
+  --photo-tag-bg:  rgba(31, 58, 45, .75);
+  --photo-filter:  none;
+
+  /* ---- Illustration colours (demo-site/art.js reads these as var(--art-...)) ---- */
+  --art-wall-1: #EFE5D3;  --art-trim-1: #E2D6C0;  --art-floor-1: #D9CBB1;  --art-wood-1: #A9825A;
+  --art-wall-2: #F4E5D6;  --art-trim-2: #E8D4C1;  --art-floor-2: #DCC7AF;  --art-wood-2: #9C7650;
+  --art-wall-3: #ECE8D8;  --art-trim-3: #DCD7C3;  --art-floor-3: #CFC8B1;  --art-wood-3: #8E7552;
+  --art-wall-4: #F3E9D4;  --art-trim-4: #E6D9BD;  --art-floor-4: #D9C9A8;  --art-wood-4: #A07A4C;
+  --art-wall-5: #F1E7DA;  --art-trim-5: #E3D5C4;  --art-floor-5: #D6C6B0;  --art-wood-5: #94744E;
+  --art-fabric-leaf:    var(--leaf);
+  --art-fabric-coral:   var(--coral);
+  --art-fabric-mustard: var(--mustard);
+  --art-soft:     var(--cream-2);  /* cushions, shades, light surfaces */
+  --art-line:     var(--forest);   /* screens, lamp stands, small dark objects */
+  --art-glow:     var(--coral);    /* lamp glow, lit windows, map pin and route */
+  --art-leaf:     var(--leaf);     /* plants */
+  --art-sky:      #DCE7DF;         /* daylight in windows */
+  --art-sky-city: #BFCFC4;
+  --art-ground:   #F1E8D8;         /* map */
+  --art-street:   var(--sand);
+  --art-river:    #BFD3C6;
+  --art-block:    #CDBFA6;
+  --art-sil-far:  #E6DCC9;         /* hero banner silhouettes */
+  --art-sil-near: #DCCFB8;
+  --art-detail:   #CDBFA6;
+  --art-detail-2: #B9AA8F;
 }
+
+/* ---- Dark theme ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg:   #141C17;
+  --bg-2: #1B2620;
+  --bg-3: #223029;
+  --line:        #2C3B33;
+  --line-2:      #3A4B42;
+  --line-strong: #7A8A80;  /* 4.3 on cards */
+  --ink:   #F1EADB;        /* 14.5 */
+  --muted: #A9B3A9;        /*  8.0 */
+  --dim:   #A9B3A9;
+
+  --accent:       #F28A66;  /* 7.1 */
+  --accent-hover: #F59D7E;
+  --accent-ink:   #141C17;  /* text on coral, 7.1 */
+  --accent-text:  #F28A66;  /* coral reads as text on dark */
+  --accent-soft:  rgba(242, 138, 102, .14);
+  --accent-glow:  rgba(242, 138, 102, .26);
+
+  --positive: #F1EADB;      /* +points: cream with a plus sign */
+  --negative: #E0705E;      /* 5.5, always with a minus sign or words */
+  --positive-bar: #A9B3A9;  /* coral would sit 1.3:1 from the negative red */
+
+  --tone-high:      #F28A66;
+  --tone-medium:    #7FB394;
+  --tone-potential: #E2B455;
+  --tone-low:       #8A877E;  /* 4.8: badge fill, large numbers and marks only */
+  --tone-high-ink:      #141C17;  /* 7.1 */
+  --tone-medium-ink:    #141C17;  /* 7.3 */
+  --tone-potential-ink: #141C17;  /* 9.0 */
+  --tone-low-ink:       #141C17;  /* 4.8 */
+
+  --focus:     #F28A66;  /* 2px coral ring with a 2px dark gap */
+  --focus-gap: #141C17;
+
+  --panel:             #0F1511;
+  --panel-ink:         #F1EADB;  /* 15.4 */
+  --panel-muted:       #A9B3A9;  /*  8.6 */
+  --panel-line:        rgba(241, 234, 219, .14);
+  --panel-accent-text: #F28A66;
+  --panel-negative:    #E0705E;  /*  5.9 */
+  --panel-medium:      #7FB394;  /*  7.7 */
+
+  --scrim:       rgba(5, 8, 6, .55);
+  --scrim-heavy: rgba(15, 21, 17, .9);
+  --shadow:      0 10px 30px rgba(0, 0, 0, .4);
+
+  --field-bg:      #1B2620;
+  --field-ink:     #F1EADB;
+  --field-muted:   #A9B3A9;
+  --blip-ring:     transparent;  /* every tone already clears 3:1 on the dark page */
+  --badge-bg:      #F1EADB;
+  --badge-ink:     #141C17;
+  --photo-fill:    #2C4A3A;
+  --photo-ink:     #F1EADB;
+  --photo-scrim:   rgba(15, 21, 17, .92);
+  --photo-scrim-2: rgba(15, 21, 17, .65);
+  --photo-tag-bg:  rgba(15, 21, 17, .82);
+  --photo-filter:  brightness(.9);
+
+  --art-wall-1: #1F2B24;  --art-trim-1: #2A3A31;  --art-floor-1: #17201B;  --art-wood-1: #7A5E40;
+  --art-wall-2: #26241F;  --art-trim-2: #332F28;  --art-floor-2: #1C1A16;  --art-wood-2: #6E5539;
+  --art-wall-3: #1D2826;  --art-trim-3: #283633;  --art-floor-3: #151F1D;  --art-wood-3: #665440;
+  --art-wall-4: #262A1F;  --art-trim-4: #333826;  --art-floor-4: #1D1F16;  --art-wood-4: #745938;
+  --art-wall-5: #24211F;  --art-trim-5: #302B27;  --art-floor-5: #1A1715;  --art-wood-5: #6A5438;
+  --art-fabric-leaf:    #5E9C77;
+  --art-fabric-coral:   #D9785A;
+  --art-fabric-mustard: #C9A04A;
+  --art-soft:     #CFC6B4;
+  --art-line:     #C9C1AF;
+  --art-glow:     #F28A66;
+  --art-leaf:     #7FB394;
+  --art-sky:      #2E4A40;
+  --art-sky-city: #3E5C50;
+  --art-ground:   #18211C;
+  --art-street:   #2C3B33;
+  --art-river:    #23423A;
+  --art-block:    #33443A;
+  --art-sil-far:  #1B2620;
+  --art-sil-near: #22302A;
+  --art-detail:   #2C3B33;
+  --art-detail-2: #3A4B42;
+}
+
+/* Colour change when the user switches theme (js/theme.js adds the class for a moment). */
+@media (prefers-reduced-motion: no-preference) {
+  :root.theme-switching *, :root.theme-switching *::before, :root.theme-switching *::after {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, fill 150ms ease, stroke 150ms ease !important;
+  }
+}
+
+/* The theme button, shared by both apps: square corners, 40px target. */
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-toggle:hover { border-color: var(--ink); }
+.theme-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .icon-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
 
 /* Any element marked as a dark panel swaps the role colours, so everything inside stays readable. */
 .on-dark {
@@ -91,4 +244,10 @@
   --focus-gap: var(--forest);
   background: var(--panel);
   color: var(--ink);
+}
+
+:root[data-theme="dark"] .on-dark {
+  --focus: var(--accent);
+  --focus-gap: var(--panel);
+  --tone-medium-ink: var(--panel);
 }

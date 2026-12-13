@@ -2,6 +2,7 @@ import { track, currentVisitor, signIn, signOut, sendEnquiry } from "./tracker.j
 import { PHONE_PATTERN } from "../js/signal.js";
 import { media, icon } from "./art.js";
 import { setupPresenter } from "./presenter.js";
+import { initTheme } from "../js/theme.js";
 
 export { currentVisitor };
 const SAVED_KEY = "staynear.saved";
@@ -292,6 +293,11 @@ export function mountChrome() {
       <div class="account">
         <a class="label radar-link" href="../index.html" target="_blank" rel="noopener">Open Intent Radar</a>
         <div class="account" id="account"></div>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">
+          <span class="visually-hidden" data-theme-label>Switch to dark mode</span>
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
+        </button>
       </div>
     </div>
     <p class="track-banner label" id="track-banner" hidden>Sign in so StayNear can track your activity (demo)</p>`;
@@ -302,6 +308,7 @@ export function mountChrome() {
   window.addEventListener("staynear:visitor", refresh);
   window.addEventListener("staynear:note", event => toast(event.detail));
   setupPresenter();
+  initTheme();
 
   const footer = $("#site-footer");
   footer.innerHTML = `<div class="footer-inner">

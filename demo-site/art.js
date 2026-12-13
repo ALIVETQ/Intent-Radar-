@@ -12,11 +12,11 @@ function seeded(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-// Colours follow ../css/palette.css (SVG attributes cannot read CSS variables, so the shades are written out here).
-const INK = "#1F3A2D";    // --forest: outlines, lamp stands, small objects
-const GOLD = "#F28A66";   // --coral: lamp glow, lit windows, the map pin and route (name kept for the helpers)
-const LEAF = "#2F5240";   // --leaf: plants
-const CREAM = "#FBF6EC";  // --cream-2: cushions, light surfaces
+// Every colour is a CSS variable from ../css/palette.css (--art-*), so the art follows the light and dark themes.
+const INK = "var(--art-line)";    // screens, lamp stands, small dark objects
+const GOLD = "var(--art-glow)";   // lamp glow, lit windows, the map pin and route (name kept for the helpers)
+const LEAF = "var(--art-leaf)";   // plants
+const CREAM = "var(--art-soft)";  // cushions, light surfaces
 
 /* ---------- Skyline parts (baseline y = 200 in a 400 x 200 box) ---------- */
 
@@ -46,8 +46,8 @@ function windows(rand, count, area) {
 
 /* ---------- Landmark shapes, used only by the hero banner silhouettes ---------- */
 
-const NEAR = "#CDBFA6";  // darker sand for small details
-const RIM = "#B9AA8F";   // line work on the wheel, crane and bridge
+const NEAR = "var(--art-detail)";
+const RIM = "var(--art-detail-2)";  // line work on the wheel, crane and bridge
 const SUN = GOLD;
 
 const rim = () => "";
@@ -120,7 +120,7 @@ export function citySkyline(slug, name) {
 // A wide panorama drawn twice side by side, so the hero can scroll it in a seamless loop.
 export function heroSkyline(layer) {
   const rand = seeded(`hero-${layer}`);
-  const fill = layer === "far" ? "#E6DCC9" : "#DCCFB8";
+  const fill = layer === "far" ? "var(--art-sil-far)" : "var(--art-sil-near)";
   let panel = "";
   const slugs = Object.keys(CITY_RECIPES);
   for (let i = 0; i < 4; i++) {
@@ -133,19 +133,19 @@ export function heroSkyline(layer) {
 
 // Five colour moods; each property starts on a different one so cards look distinct.
 const MOODS = [
-  { wall: "#EFE5D3", wall2: "#E2D6C0", floor: "#D9CBB1", wood: "#A9825A", fabric: "#2F5240", soft: "#FBF6EC" },
-  { wall: "#F4E5D6", wall2: "#E8D4C1", floor: "#DCC7AF", wood: "#9C7650", fabric: "#F28A66", soft: "#FBF6EC" },
-  { wall: "#ECE8D8", wall2: "#DCD7C3", floor: "#CFC8B1", wood: "#8E7552", fabric: "#2F5240", soft: "#FBF6EC" },
-  { wall: "#F3E9D4", wall2: "#E6D9BD", floor: "#D9C9A8", wood: "#A07A4C", fabric: "#D9A441", soft: "#FBF6EC" },
-  { wall: "#F1E7DA", wall2: "#E3D5C4", floor: "#D6C6B0", wood: "#94744E", fabric: "#F28A66", soft: "#FBF6EC" },
+  { wall: "var(--art-wall-1)", wall2: "var(--art-trim-1)", floor: "var(--art-floor-1)", wood: "var(--art-wood-1)", fabric: "var(--art-fabric-leaf)", soft: "var(--art-soft)" },
+  { wall: "var(--art-wall-2)", wall2: "var(--art-trim-2)", floor: "var(--art-floor-2)", wood: "var(--art-wood-2)", fabric: "var(--art-fabric-coral)", soft: "var(--art-soft)" },
+  { wall: "var(--art-wall-3)", wall2: "var(--art-trim-3)", floor: "var(--art-floor-3)", wood: "var(--art-wood-3)", fabric: "var(--art-fabric-leaf)", soft: "var(--art-soft)" },
+  { wall: "var(--art-wall-4)", wall2: "var(--art-trim-4)", floor: "var(--art-floor-4)", wood: "var(--art-wood-4)", fabric: "var(--art-fabric-mustard)", soft: "var(--art-soft)" },
+  { wall: "var(--art-wall-5)", wall2: "var(--art-trim-5)", floor: "var(--art-floor-5)", wood: "var(--art-wood-5)", fabric: "var(--art-fabric-coral)", soft: "var(--art-soft)" },
 ];
 
 // Position in the data decides where a property starts in the scene and mood cycles.
 const offset = property => Math.max(0, PROPERTIES.findIndex(p => p.id === property.id));
 const mood = (property, n) => MOODS[(offset(property) + n) % MOODS.length];
 
-const window_ = (x, y, w, h, c, rand) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#DCE7DF" stroke="${c.wall2}" stroke-width="5"/>
-  <g>${blocks(rand, "#BFCFC4", 8, 10, h * .6, y + h, x + 3, x + w - 3)}</g>
+const window_ = (x, y, w, h, c, rand) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--art-sky)" stroke="${c.wall2}" stroke-width="5"/>
+  <g>${blocks(rand, "var(--art-sky-city)", 8, 10, h * .6, y + h, x + 3, x + w - 3)}</g>
   <circle cx="${x + w * .75}" cy="${y + h * .3}" r="6" fill="${GOLD}" opacity=".85"/>
   <line x1="${x + w / 2}" y1="${y}" x2="${x + w / 2}" y2="${y + h}" stroke="${c.wall2}" stroke-width="4"/>`;
 
@@ -179,7 +179,7 @@ const SCENES = [
     <line x1="150" y1="0" x2="150" y2="110" stroke="${c.soft}" stroke-width="2"/><path d="M136 110 h28 l-6 12 h-16z" fill="${c.soft}"/>${lampGlow(150, 120, id)}
     <rect x="300" y="186" width="30" height="8" fill="${c.fabric}"/><rect x="312" y="194" width="6" height="30" fill="${c.fabric}"/>`,
   // lounge
-  (c, rand, id) => `<rect x="150" y="44" width="100" height="70" rx="3" fill="#DCE7DF" stroke="${c.soft}" stroke-width="4"/>
+  (c, rand, id) => `<rect x="150" y="44" width="100" height="70" rx="3" fill="var(--art-sky)" stroke="${c.soft}" stroke-width="4"/>
     <path d="M160 104 l26 -30 l20 18 l14 -12 l22 24z" fill="${c.fabric}"/><circle cx="226" cy="64" r="7" fill="${GOLD}" opacity=".7"/>
     <rect x="70" y="140" width="250" height="56" rx="12" fill="${c.fabric}"/><rect x="58" y="128" width="34" height="78" rx="10" fill="${c.fabric}"/><rect x="298" y="128" width="34" height="78" rx="10" fill="${c.fabric}"/>
     <rect x="100" y="134" width="44" height="30" rx="8" fill="${c.soft}"/><rect x="248" y="134" width="44" height="30" rx="8" fill="${CREAM}" stroke="${c.wall2}"/>
@@ -210,12 +210,12 @@ export function mapArt(property, university, miles) {
   const dist = Math.min(260, 60 + miles * 70);
   const ux = Math.min(560, px + dist);
   const uy = 60 + rand() * 60;
-  const streets = Array.from({ length: 9 }, (_, i) => `<line x1="${i * 80 - 40 + rand() * 30}" y1="0" x2="${i * 80 + rand() * 40}" y2="240" stroke="#DED3BF" stroke-width="${i % 3 ? 2 : 5}"/>`).join("")
-    + Array.from({ length: 5 }, (_, i) => `<line x1="0" y1="${i * 55 + 10}" x2="640" y2="${i * 55 + 20 + rand() * 20}" stroke="#DED3BF" stroke-width="${i % 2 ? 2 : 4}"/>`).join("");
+  const streets = Array.from({ length: 9 }, (_, i) => `<line x1="${i * 80 - 40 + rand() * 30}" y1="0" x2="${i * 80 + rand() * 40}" y2="240" stroke="var(--art-street)" stroke-width="${i % 3 ? 2 : 5}"/>`).join("")
+    + Array.from({ length: 5 }, (_, i) => `<line x1="0" y1="${i * 55 + 10}" x2="640" y2="${i * 55 + 20 + rand() * 20}" stroke="var(--art-street)" stroke-width="${i % 2 ? 2 : 4}"/>`).join("");
   return `<svg class="art" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Simplified map: ${property.name} is about ${miles} miles from ${university}">
-    <rect width="640" height="240" fill="#F1E8D8"/>${streets}
-    <path d="M0 200 C120 170 220 230 360 196 S560 150 640 176" stroke="#BFD3C6" stroke-width="22" fill="none"/>
-    <rect x="${ux - 90}" y="150" width="70" height="44" rx="4" fill="#CDBFA6"/>
+    <rect width="640" height="240" fill="var(--art-ground)"/>${streets}
+    <path d="M0 200 C120 170 220 230 360 196 S560 150 640 176" stroke="var(--art-river)" stroke-width="22" fill="none"/>
+    <rect x="${ux - 90}" y="150" width="70" height="44" rx="4" fill="var(--art-block)"/>
     <path d="M${px} ${py} Q${(px + ux) / 2} ${Math.min(py, uy) - 30} ${ux} ${uy}" stroke="${GOLD}" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/>
     <rect x="${ux - 8}" y="${uy - 8}" width="16" height="16" rx="2" fill="${INK}"/>
     <path d="M${px} ${py + 2} c-10 -14 -14 -20 -14 -28 a14 14 0 0 1 28 0 c0 8 -4 14 -14 28z" fill="${GOLD}"/><circle cx="${px}" cy="${py - 26}" r="5" fill="${INK}"/></svg>`;
@@ -223,7 +223,7 @@ export function mapArt(property, university, miles) {
 
 export function emptyArt() {
   return `<svg viewBox="0 0 160 110" role="img" aria-label="No homes found">
-    <path d="M30 96 V56 L62 30 L94 56 V96Z" fill="none" stroke="#B9AA8F" stroke-width="3"/><rect x="54" y="70" width="16" height="26" fill="none" stroke="#B9AA8F" stroke-width="3"/>
+    <path d="M30 96 V56 L62 30 L94 56 V96Z" fill="none" stroke="var(--art-detail-2)" stroke-width="3"/><rect x="54" y="70" width="16" height="26" fill="none" stroke="var(--art-detail-2)" stroke-width="3"/>
     <circle cx="112" cy="54" r="20" fill="none" stroke="${GOLD}" stroke-width="3"/><line x1="126" y1="68" x2="146" y2="88" stroke="${GOLD}" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
 

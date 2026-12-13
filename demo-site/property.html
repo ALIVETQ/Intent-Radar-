@@ -2,8 +2,19 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Set the theme before first paint: the saved choice, else the system setting.
+    (function () {
+      var t;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F4ECDF">
+  <meta name="theme-color" content="">
+  <link rel="icon" href="data:,">
   <title>Property · StayNear</title>
   <meta name="description" content="A student property on StayNear, a demo site. All listings are made up.">
   <link rel="stylesheet" href="../css/palette.css">

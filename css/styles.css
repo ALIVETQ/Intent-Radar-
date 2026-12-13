@@ -884,7 +884,7 @@ button { font: inherit; color: inherit; }
   grid-column: 1 / -1;
   height: 3px;
   margin-top: 6px;
-  background: var(--accent);
+  background: var(--positive-bar);
   transform-origin: left;
   transform: scaleX(var(--w, 0));
   transition: transform 400ms var(--ease-out);
@@ -1077,15 +1077,15 @@ body.console-open .console-arrow { transform: rotate(180deg); }
   height: 40px;
   padding: 8px 10px;
   font: 400 var(--fs-field)/1.4 var(--font-sans);
-  color: var(--forest);
-  background: var(--cream-2);
+  color: var(--field-ink);
+  background: var(--field-bg);
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
 }
 
 .field.num { font-variant-numeric: tabular-nums; }
 
-.field::placeholder { color: var(--sage); }
+.field::placeholder { color: var(--field-muted); }
 
 textarea.field { height: 88px; padding-bottom: 22px; resize: none; }
 
@@ -1148,7 +1148,7 @@ textarea.field { height: 88px; padding-bottom: 22px; resize: none; }
   top: 66px;
   right: 10px;
   font-size: var(--fs-label);
-  color: var(--sage);
+  color: var(--field-muted);
   pointer-events: none;
 }
 
@@ -1442,7 +1442,7 @@ body.has-drawer .toasts { right: calc(var(--drawer-w) + 16px); }
   margin: -3px 0 0 -3px;
   border-radius: 50%;
   background: var(--tone);
-  box-shadow: 0 0 0 1px var(--forest);
+  box-shadow: 0 0 0 1px var(--blip-ring);
   animation: glint 8s linear infinite;
   animation-delay: var(--delay, 0ms);
 }

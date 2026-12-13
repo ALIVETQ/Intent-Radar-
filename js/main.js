@@ -1,4 +1,5 @@
 import { getLeads, getEvents, setStage, addEvent } from "./db.js";
+import { leadEvents, countAnonymousVisitors } from "./visitors.js";
 import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
 import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
@@ -16,6 +17,7 @@ const liveText = document.getElementById("live-text");
 
 initTheme();
 const signalCount = document.getElementById("signal-count");
+const anonCountEl = document.getElementById("anon-count");
 const rowsEl = document.getElementById("rows");
 const skeletonEl = document.getElementById("skeleton");
 const numeralsEl = document.querySelector(".numerals");
@@ -56,6 +58,7 @@ let failing = false;
 let signals = 0;
 let rawLeads = [];
 let rawEvents = [];
+let anonVisitors = 0;
 let eventsByPhone = new Map();
 let returnFocus = null;
 const pendingStages = new Map();
@@ -114,6 +117,7 @@ function renderLive() {
 function render(now = new Date()) {
   const counts = countBuckets(items);
   if (signalCount.textContent !== String(signals)) signalCount.textContent = signals;
+  if (anonCountEl.textContent !== String(anonVisitors)) anonCountEl.textContent = anonVisitors;
 
   for (const node of document.querySelectorAll("[data-count]")) {
     const bucket = node.dataset.count;
@@ -291,7 +295,9 @@ async function load() {
     for (const lead of leads) localLeads.delete(lead.phone);
     for (const event of events) localEvents.delete(event.id);
     rawLeads = [...leads, ...localLeads.values()];
-    rawEvents = [...events, ...localEvents.values()];
+    // Anonymous StayNear events (no phone yet) are only counted; they never make rows or scores.
+    anonVisitors = countAnonymousVisitors(events, now);
+    rawEvents = leadEvents([...events, ...localEvents.values()]);
     rebuild(now);
     const first = !lastGoodAt;
     lastGoodAt = now;

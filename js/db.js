@@ -52,3 +52,26 @@ export async function addEvent(event) {
   const rows = await request("events", { method: "POST", body: event, prefer: "return=representation" });
   return Array.isArray(rows) ? rows[0] : rows;
 }
+
+// The identity-stitching update: every anonymous event from this browser ID gets the lead's phone.
+// Kept as a plain description so the tests can check the table, filter and body.
+export function mergeRequest(visitorId, phone) {
+  return {
+    path: `events?visitor_id=eq.${encodeURIComponent(visitorId)}&lead_phone=is.null`,
+    method: "PATCH",
+    body: { lead_phone: phone },
+    prefer: "return=representation",
+  };
+}
+
+// Returns how many events were linked.
+export async function mergeVisitor(visitorId, phone) {
+  const { path, ...options } = mergeRequest(visitorId, phone);
+  const rows = await request(path, options);
+  return Array.isArray(rows) ? rows.length : 0;
+}
+
+// Events from this browser ID that are not linked to a lead yet, for the StayNear presenter view.
+export function getAnonymousEvents(visitorId) {
+  return request(`events?select=id,type,created_at&visitor_id=eq.${encodeURIComponent(visitorId)}&lead_phone=is.null&order=created_at.asc`);
+}

@@ -2,8 +2,8 @@
 // Scoring is ../js/scoring.js, used as it is; nothing here decides points or buckets.
 
 import { scoreLead } from "../js/scoring.js";
-import { getLeadWithEvents } from "../js/db.js";
-import { currentVisitor, resetVisitor } from "./tracker.js";
+import { getLeadWithEvents, getAnonymousEvents } from "../js/db.js";
+import { currentVisitor, resetVisitor, consentChoice, visitorId } from "./tracker.js";
 
 const REFRESH_MS = 4000;
 const TYPING = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -20,11 +20,28 @@ function el(tag, className, text) {
 
 const signed = points => (points > 0 ? `+${points}` : `${points}`);
 
-function render(body, { lead, events, error }) {
+// One line on the anonymous browser ID: waiting, declined, anonymous with N events, or identified.
+function identityLine(anonCount) {
+  const choice = consentChoice();
+  if (choice !== "accepted") {
+    return choice === "declined" ? "Visitor declined tracking. No browser ID, no events." : "Waiting for the visitor to accept or decline tracking.";
+  }
+  const visitor = currentVisitor();
+  if (visitor && visitor.mergedId && visitor.mergedId === visitorId()) {
+    const merged = visitor.merged || 0;
+    return `Identified as ${visitor.phone}, ${merged} ${merged === 1 ? "event" : "events"} merged`;
+  }
+  if (anonCount == null) return "Anonymous visitor, not yet identified";
+  return `Anonymous visitor, ${anonCount} ${anonCount === 1 ? "event" : "events"}, not yet identified`;
+}
+
+function render(body, { lead, events, error, anonCount }) {
   body.replaceChildren();
+  body.append(el("p", "label presenter-identity", identityLine(anonCount)));
   const visitor = currentVisitor();
   if (!visitor) {
-    body.append(el("p", "muted", "Sign in on the site as the student. Their live score appears here."));
+    if (error) body.append(el("p", "presenter-error label", "Could not reach Intent Radar. Trying again in 4 seconds."));
+    body.append(el("p", "muted", "Sign in or send an enquiry on the site as the student. Their live score appears here."));
     return;
   }
   body.append(el("p", "presenter-who", `${visitor.name} · ${visitor.phone}`));
@@ -65,10 +82,14 @@ async function refresh() {
   if (!panel || panel.hidden) return;
   const body = panel.querySelector(".presenter-body");
   const visitor = currentVisitor();
-  if (!visitor) { render(body, {}); return; }
+  const id = visitorId();
+  const merged = Boolean(visitor && id && visitor.mergedId === id);
   try {
-    const data = await getLeadWithEvents(visitor.phone);
-    render(body, data);
+    const [data, anon] = await Promise.all([
+      visitor ? getLeadWithEvents(visitor.phone) : {},
+      id && !merged ? getAnonymousEvents(id) : null,
+    ]);
+    render(body, { ...data, anonCount: anon ? anon.length : null });
   } catch {
     render(body, { error: true });
   }

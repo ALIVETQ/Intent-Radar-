@@ -553,6 +553,33 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   animation: rise var(--t-enter) var(--ease-out);
 }
 
+/* ---------- Tracking consent ---------- */
+
+.consent {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  width: min(680px, calc(100vw - 32px));
+  padding: 12px 12px 12px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg-2);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+.consent[hidden] { display: none; }
+.consent-text { margin: 0; flex: 1 1 260px; font-size: var(--fs-small); }
+.consent-actions { display: flex; align-items: center; gap: 8px; }
+.consent-actions .button { border-radius: 0; }
+.consent-actions .button:focus-visible { border-radius: 0; }
+
 /* ---------- Tracking banner, Intent Radar link, presenter view ---------- */
 
 .link-button { padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -591,6 +618,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .presenter-foot { border-top: 1px solid var(--line); }
 .presenter-tag { color: var(--accent-text); }
 .presenter-body { display: grid; align-content: start; gap: 10px; flex: 1; overflow-y: auto; padding: 16px; }
+.presenter-identity { color: var(--ink); }
 .presenter-who { font-family: var(--font-sans); font-size: var(--fs-small); color: var(--muted); }
 .presenter-error { color: var(--negative); }
 .presenter-score { display: flex; align-items: baseline; gap: 12px; }

@@ -1,4 +1,4 @@
-import { track, currentVisitor, signIn, signOut, sendEnquiry } from "./tracker.js";
+import { track, currentVisitor, signIn, signOut, sendEnquiry, consentChoice, setConsent } from "./tracker.js";
 import { PHONE_PATTERN } from "../js/signal.js";
 import { media, icon } from "./art.js";
 import { setupPresenter } from "./presenter.js";
@@ -177,7 +177,7 @@ let signInDialog = null;
 function openSignIn(opener) {
   if (!signInDialog) {
     signInDialog = makeDialog("sign-in", "Sign in", `
-      <p class="muted">We keep this on this device only. Nothing is sent anywhere.</p>
+      <p class="muted">This is a demo. Your name and phone create a test lead in Intent Radar.</p>
       <form class="form" novalidate>
         <label for="signin-name">Name</label>
         <input id="signin-name" name="name" autocomplete="name" required aria-describedby="signin-name-error">
@@ -197,7 +197,9 @@ function openSignIn(opener) {
       if (!name || !PHONE_PATTERN.test(phone)) return;
       signInDialog.close();
       signIn({ name, phone });
-      toast(`Signed in as ${name.split(" ")[0]}. This visit is now tracked (demo).`);
+      toast(consentChoice() === "accepted"
+        ? `Signed in as ${name.split(" ")[0]}. Your earlier browsing is now linked to you (demo).`
+        : `Signed in as ${name.split(" ")[0]}.`);
     });
   }
   openDialog(signInDialog, opener);
@@ -279,6 +281,48 @@ async function submitEnquiry(form, done, { name, phone, message }) {
   }
 }
 
+/* ---------- Tracking consent ---------- */
+
+let consentBox = null;
+let consentDismissed = false;
+
+// Shown until the visitor chooses. Closing it without choosing hides it for this page only, and nothing is tracked.
+function renderConsent() {
+  const show = !consentChoice() && !consentDismissed;
+  if (!show) {
+    if (consentBox) consentBox.hidden = true;
+    return;
+  }
+  if (!consentBox) {
+    consentBox = document.createElement("section");
+    consentBox.className = "consent";
+    consentBox.setAttribute("aria-label", "Tracking choice");
+    consentBox.innerHTML = `
+      <p class="consent-text">This demo uses a cookie-free browser ID to remember your activity.</p>
+      <div class="consent-actions">
+        <button class="button button-primary" type="button" data-consent="accepted">Accept</button>
+        <button class="button button-outline" type="button" data-consent="declined">Decline</button>
+        <button class="icon-button consent-close" type="button" aria-label="Close without choosing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>`;
+    consentBox.addEventListener("click", event => {
+      const choice = event.target.closest("[data-consent]");
+      if (choice) {
+        setConsent(choice.dataset.consent);
+        toast(choice.dataset.consent === "accepted" ? "Thanks. Your activity on this demo is now remembered." : "Got it. Nothing on this demo is tracked.");
+        return;
+      }
+      if (event.target.closest(".consent-close")) {
+        consentDismissed = true;
+        renderConsent();
+      }
+    });
+    document.body.append(consentBox);
+  }
+  consentBox.hidden = false;
+}
+
 /* ---------- Page chrome ---------- */
 
 export function mountChrome() {
@@ -300,10 +344,14 @@ export function mountChrome() {
         </button>
       </div>
     </div>
-    <p class="track-banner label" id="track-banner" hidden>Sign in so StayNear can track your activity (demo)</p>`;
+    <p class="track-banner label" id="track-banner" hidden>Browsing anonymously. Sign in or send an enquiry to link this visit to you (demo)</p>`;
   const account = $("#account");
   const banner = $("#track-banner");
-  const refresh = () => { renderAccount(account); banner.hidden = Boolean(currentVisitor()); };
+  const refresh = () => {
+    renderAccount(account);
+    banner.hidden = Boolean(currentVisitor()) || consentChoice() !== "accepted";
+    renderConsent();
+  };
   refresh();
   window.addEventListener("staynear:visitor", refresh);
   window.addEventListener("staynear:note", event => toast(event.detail));

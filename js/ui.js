@@ -173,6 +173,7 @@ function updateRow(entry, { lead, result }, now, animate) {
   setText(refs.sub, sub);
   if (refs.sub.title !== sub) refs.sub.title = sub;
   setText(refs.flags, result.flags.join(" · "));
+  refs.flags.classList.toggle("is-stopped", result.flags.includes("stopped / booked elsewhere"));
 
   if (sig.score !== result.score) {
     if (animate) tween(refs.score, result.score);

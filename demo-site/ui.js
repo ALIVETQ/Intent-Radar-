@@ -164,7 +164,7 @@ function renderAccount(slot) {
   } else {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "button button-outline";
+    button.className = "button button-primary";
     button.textContent = "Sign in";
     button.addEventListener("click", () => openSignIn(button));
     slot.append(button);
@@ -286,8 +286,8 @@ export function mountChrome() {
     <a class="skip" href="#main">Skip to content</a>
     <div class="header-inner">
       <a class="brand" href="index.html" aria-label="StayNear home">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27V14L16 5l11 9v13" fill="none" stroke="#D4FF3C" stroke-width="2"/><path d="M11 27a5 5 0 0 1 10 0" fill="none" stroke="#ECEAE3" stroke-width="2"/><circle cx="16" cy="16" r="2.2" fill="#D4FF3C"/></svg>
-        <span>stay<em>near</em></span>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27V14L16 5l11 9v13" fill="none" style="stroke: var(--accent)" stroke-width="2"/><path d="M11 27a5 5 0 0 1 10 0" fill="none" style="stroke: var(--ink)" stroke-width="2"/><circle cx="16" cy="16" r="2.2" style="fill: var(--accent)"/></svg>
+        <span>stay<span class="brand-accent">near</span></span>
       </a>
       <div class="account">
         <a class="label radar-link" href="../index.html" target="_blank" rel="noopener">Open Intent Radar</a>

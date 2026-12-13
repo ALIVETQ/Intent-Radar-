@@ -10,23 +10,26 @@ html { scrollbar-gutter: stable; scrollbar-color: var(--line-2) transparent; }
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(60% 50% at 70% 100%, rgba(212, 255, 60, .07), transparent 70%) fixed, var(--bg);
+  background: radial-gradient(60% 50% at 70% 100%, var(--accent-soft), transparent 70%) fixed, var(--bg);
   color: var(--ink);
-  font: 400 var(--fs-body)/1.55 var(--font-body);
+  font: 400 var(--fs-body)/1.55 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   overflow-x: hidden;
 }
 
-h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: 400; letter-spacing: -.02em; line-height: 1.08; }
+button, input, select, textarea { font: inherit; }
+
+h1, h2, h3 { margin: 0; font-family: var(--font-sans); font-weight: 600; letter-spacing: -.02em; line-height: 1.08; }
 h1 { font-size: clamp(32px, 4.5vw, var(--fs-title)); }
 h2 { font-size: clamp(26px, 3.2vw, 34px); }
 p { margin: 0; }
 a { color: var(--ink); text-underline-offset: 3px; }
-a:hover { color: var(--lime); }
+a:hover { color: var(--accent-text); }
 svg { display: block; }
 
-::selection { background: var(--lime); color: var(--bg); }
+::selection { background: var(--accent); color: var(--accent-ink); }
 
-:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; border-radius: var(--r); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-gap); border-radius: var(--r); }
 
 .visually-hidden {
   position: absolute;
@@ -39,17 +42,16 @@ svg { display: block; }
 
 .label {
   margin: 0;
-  font: 400 var(--fs-label)/1.4 var(--font-mono);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font: 500 var(--fs-label)/1.4 var(--font-sans);
+  letter-spacing: .01em;
   color: var(--muted);
 }
 
 .highlight {
   padding: 0 .15em;
   border-radius: var(--r);
-  background: var(--lime);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .muted { color: var(--muted); }
@@ -68,7 +70,7 @@ svg { display: block; }
   top: 0;
   z-index: 40;
   min-height: var(--header-h);
-  background: rgba(18, 21, 20, .82);
+  background: color-mix(in srgb, var(--bg-2) 82%, transparent);
   border-bottom: 1px solid var(--line);
 }
 
@@ -88,17 +90,17 @@ svg { display: block; }
   align-items: center;
   gap: 10px;
   color: var(--ink);
-  font: 400 var(--fs-wordmark)/1 var(--font-display);
+  font: 600 var(--fs-wordmark)/1 var(--font-sans);
   letter-spacing: -.02em;
   text-decoration: none;
 }
 
-.brand em { color: var(--lime); }
+.brand-accent { color: var(--accent-text); }
 .brand svg { width: 26px; height: 26px; }
 .brand:hover { color: var(--ink); }
 
 .account { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.hello { font: 400 var(--fs-label)/1.4 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.hello { font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; color: var(--muted); }
 
 .skip {
   position: absolute;
@@ -107,15 +109,15 @@ svg { display: block; }
   z-index: 60;
   padding: 10px 14px;
   border-radius: var(--r);
-  background: var(--lime);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .skip:focus { top: 10px; }
 
 /* ---------- Footer and demo note ---------- */
 
-.site-footer { margin-top: 96px; border-top: 1px solid var(--line); }
+.site-footer { margin-top: 96px; border-top: 0; }
 
 .footer-inner {
   display: flex;
@@ -129,7 +131,7 @@ svg { display: block; }
   font-size: var(--fs-small);
 }
 
-.footer-note { color: var(--lime); }
+.footer-note { color: var(--accent-text); }
 
 .demo-note {
   position: fixed;
@@ -139,11 +141,10 @@ svg { display: block; }
   padding: 6px 10px;
   border: 1px solid var(--line-2);
   border-radius: var(--r);
-  background: rgba(25, 27, 29, .92);
+  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
   color: var(--muted);
-  font: 400 var(--fs-label)/1.4 var(--font-mono);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font: 500 var(--fs-label)/1.4 var(--font-sans);
+  letter-spacing: .01em;
 }
 
 /* ---------- Entrance animation ---------- */

@@ -187,6 +187,7 @@ export function createDrawer({ onClose, onStage }) {
           points.classList.toggle("is-negative", negative);
           bar.classList.toggle("is-negative", negative);
         }
+        points.classList.toggle("is-zero", line.points === 0);
         const width = String(Math.abs(line.points) / largest);
         if (bar.style.getPropertyValue("--w") !== width) bar.style.setProperty("--w", width);
         if (bar.style.getPropertyValue("--i") !== String(index)) bar.style.setProperty("--i", index);

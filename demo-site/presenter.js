@@ -42,7 +42,7 @@ function render(body, { lead, events, error }) {
 
   if (result.flags.length) {
     const flags = el("ul", "chips");
-    for (const flag of result.flags) flags.append(el("li", flag === "urgent move-in" || flag === "reopened" ? "is-hot" : "", flag));
+    for (const flag of result.flags) flags.append(el("li", flag === "urgent move-in" || flag === "reopened" ? "is-hot" : flag === "stopped / booked elsewhere" ? "is-stopped" : "", flag));
     body.append(flags);
   }
 
@@ -50,7 +50,7 @@ function render(body, { lead, events, error }) {
   const reasons = el("ul", "presenter-reasons");
   for (const line of result.breakdown) {
     const item = el("li");
-    const points = el("span", `presenter-points${line.points < 0 ? " is-negative" : ""}`, signed(line.points));
+    const points = el("span", `presenter-points${line.points < 0 ? " is-negative" : line.points === 0 ? " is-zero" : ""}`, signed(line.points));
     item.append(el("span", null, line.label), points);
     reasons.append(item);
   }
@@ -86,7 +86,7 @@ function setOpen(open) {
 }
 
 export function setupPresenter() {
-  panel = el("aside", "presenter");
+  panel = el("aside", "presenter on-dark");
   panel.id = "presenter";
   panel.hidden = true;
   panel.setAttribute("aria-label", "Presenter view");

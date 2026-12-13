@@ -1,0 +1,94 @@
+/* Colour palette shared by Intent Radar (index.html) and the StayNear demo site (demo-site/).
+   This is the only place colours are defined; both apps load it before their own stylesheet.
+   A light theme: cream surfaces, forest green text and panels, coral as the accent fill.
+   Contrast notes are WCAG ratios on --bg (cream) unless stated. */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Raw palette ---- */
+  --cream:      #F4ECDF;
+  --cream-2:    #FBF6EC;
+  --sand:       #DED3BF;
+  --forest:     #1F3A2D;
+  --leaf:       #2F5240;
+  --coral:      #F28A66;  /* fill only: 2.1 as text on cream */
+  --coral-deep: #C9532F;  /* 3.8 on cream, so large text and marks only */
+  --mustard:    #D9A441;  /* fill only, dark text on it */
+  --sage:       #5E6A60;
+  --brick:      #A63A2B;
+  --stone:      #A39E92;
+
+  /* ---- Surfaces ---- */
+  --bg:   var(--cream);    /* page */
+  --bg-2: var(--cream-2);  /* cards, tables, drawer body */
+  --bg-3: #EFE5D3;         /* hover and pressed fills inside cards */
+
+  /* ---- Lines ---- */
+  --line:        var(--sand);  /* dividers */
+  --line-2:      #CDBFA6;      /* card and chip outlines */
+  --line-strong: #857F73;      /* form controls, 3.4 */
+
+  /* ---- Text ---- */
+  --ink:   var(--forest);  /* 10.5 */
+  --muted: var(--sage);    /*  4.8 */
+  --dim:   var(--sage);
+
+  /* ---- Accent: coral ---- */
+  --accent:       var(--coral);  /* primary buttons, highlights, the live dot, the High bucket */
+  --accent-hover: #EE764E;
+  --accent-ink:   var(--forest); /* text on coral, 5.1 */
+  --accent-text:  #AE4A24;       /* coral-family text on cream, 4.7 (#C9532F is only 3.8) */
+  --accent-soft:  rgba(242, 138, 102, .16);
+  --accent-glow:  rgba(242, 138, 102, .30);
+
+  /* ---- Meaning ---- */
+  --positive: var(--forest);  /* +points: forest with a plus sign */
+  --negative: var(--brick);   /* −points, errors, booked elsewhere: 5.5, always with a minus sign or words */
+
+  /* ---- Buckets (High → Low), labels always beside the colour ---- */
+  --tone-high:      var(--coral);
+  --tone-medium:    var(--leaf);
+  --tone-potential: var(--mustard);
+  --tone-low:       var(--stone);
+  --tone-high-ink:      var(--forest);  /* 5.1 */
+  --tone-medium-ink:    var(--cream);   /* 7.5 */
+  --tone-potential-ink: var(--forest);  /* 5.5 */
+  --tone-low-ink:       var(--forest);  /* 4.6 */
+
+  /* ---- Focus: 2px forest ring with a 2px cream gap ---- */
+  --focus:     var(--forest);
+  --focus-gap: var(--cream);
+
+  /* ---- Dark panels (console, drawer header, stat strip, presenter, demo footer) ---- */
+  --panel:             var(--forest);
+  --panel-ink:         var(--cream);              /* 10.5 */
+  --panel-muted:       #C9D2C4;                   /*  7.9 */
+  --panel-line:        rgba(244, 236, 223, .2);
+  --panel-accent-text: var(--coral);              /*  5.1 on forest */
+  --panel-negative:    #F0A596;                   /*  6.2 on forest; brick is too dark there */
+  --panel-medium:      #9CC3A9;                   /*  6.3 on forest; leaf green disappears there */
+
+  /* ---- Overlays ---- */
+  --scrim:       rgba(31, 58, 45, .35);
+  --scrim-heavy: rgba(31, 58, 45, .85);
+  --shadow:      0 10px 30px rgba(31, 58, 45, .12);
+}
+
+/* Any element marked as a dark panel swaps the role colours, so everything inside stays readable. */
+.on-dark {
+  --ink: var(--panel-ink);
+  --muted: var(--panel-muted);
+  --dim: var(--panel-muted);
+  --line: var(--panel-line);
+  --line-2: var(--panel-line);
+  --accent-text: var(--panel-accent-text);
+  --positive: var(--panel-ink);
+  --negative: var(--panel-negative);
+  --tone-medium: var(--panel-medium);
+  --tone-medium-ink: var(--forest);
+  --focus: var(--cream);
+  --focus-gap: var(--forest);
+  background: var(--panel);
+  color: var(--ink);
+}

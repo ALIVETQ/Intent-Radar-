@@ -1,5 +1,7 @@
 # Intent Radar: visual design and motion spec
 
+> **Colour note (December 2026):** the colours in this document describe the original dark, lime-accent design. The project now uses a light cream, forest green and coral theme. The current colours and their roles live only in `css/palette.css`; where this document names a colour, follow the palette file instead. Layout, type sizes and behaviour below still apply.
+
 Read this together with `ARCHITECTURE.md`. **This file overrides the "Look and feel" paragraph in section 9 of `ARCHITECTURE.md`.** Everything about data, scoring, files and phases there still applies. Nothing here changes the scoring rules.
 
 **The theme is dark only.** There is no light theme, no theme toggle and no `prefers-color-scheme` branching. Build one dark palette and make it excellent.

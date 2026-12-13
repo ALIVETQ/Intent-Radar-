@@ -103,11 +103,16 @@ const CITY_RECIPES = {
   nottingham: { mid: (f, s, r) => L.hill(70, 170, 22, f) + L.longHall(104, 112, 62, f, s, r) + L.spire(234, 126, f, s) },
 };
 
-// City cards: a real photo when images/photos.json lists cities/<slug>.webp or .jpg, otherwise a flat fill.
+// City cards: the city's own photo if listed in images/photos.json (cities/<slug>.*), else the shared cities/all.*, else a flat fill.
 export function citySkyline(slug, name) {
-  for (const ext of ["webp", "jpg"]) {
+  for (const ext of ["webp", "jpg", "png"]) {
     const file = `cities/${slug}.${ext}`;
     if (photos.has(file)) return `<img class="art city-photo" src="images/${file}" alt="Photo of ${name}" loading="lazy">`;
+  }
+  // One shared photo for every city without its own. It shows somewhere else, so it is decorative here.
+  for (const ext of ["webp", "jpg", "png"]) {
+    const file = `cities/all.${ext}`;
+    if (photos.has(file)) return `<img class="art city-photo" src="images/${file}" alt="" loading="lazy">`;
   }
   return `<span class="art city-fill" aria-hidden="true"></span>`;
 }
@@ -284,7 +289,7 @@ export async function loadPhotos() {
 }
 
 export function media(property, n = 0) {
-  for (const ext of ["webp", "jpg"]) {
+  for (const ext of ["webp", "jpg", "png"]) {
     const file = `${property.id}-${n + 1}.${ext}`;
     if (photos.has(file)) return `<img class="media-photo" src="images/${file}" alt="Photo ${n + 1} of ${property.name}" loading="lazy">`;
   }

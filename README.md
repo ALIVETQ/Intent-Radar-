@@ -142,10 +142,10 @@ The Supabase URL and publishable key come only from `js/config.js`. The site has
 
 Room pictures and the map are original SVG illustrations in `demo-site/art.js`, coloured from `css/palette.css`. To use real photos instead:
 
-1. Put the file in `demo-site/images/`, named `<property-id>-<1 to 4>.jpg` or `.webp`, for example `canal-quarter-1.jpg`.
+1. Put the file in `demo-site/images/`, named `<property-id>-<1 to 4>.webp`, `.jpg` or `.png`, for example `canal-quarter-1.jpg`.
 2. Add the file name to `demo-site/images/photos.json`, for example `["canal-quarter-1.jpg"]`. Only listed files are loaded, so missing photos never cause errors.
 
-City cards on the home page work the same way: put `demo-site/images/cities/<city>.webp` or `.jpg` (for example `cities/leeds.webp`) in place and list it in `photos.json` as `"cities/leeds.webp"`. Cards without a listed photo show a flat leaf-green fill.
+City cards on the home page work the same way: put `demo-site/images/cities/<city>.webp`, `.jpg` or `.png` (for example `cities/leeds.webp`) in place and list it in `photos.json` as `"cities/leeds.webp"`. A city without its own photo uses the shared `cities/all.*` if it is listed (it is now: one photo for every card), otherwise a flat leaf-green fill.
 
 Photos must be royalty-free or your own. Never copy pictures from another company's website.
 

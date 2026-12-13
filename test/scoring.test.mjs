@@ -469,6 +469,87 @@ describe("stopped and reopened", () => {
   });
 });
 
+describe("latest decisive message wins", () => {
+  const firstAsk = msg({ asked_housing: true, move_in_days: 7, city: "London" }, 3);
+  const booked = msg({ status: "booked_elsewhere" }, 2);
+  const reopen = days => msg({ asked_housing: true, move_in_days: days }, 0);
+  const sum = r => Math.round(r.breakdown.reduce((total, l) => total + l.points, 0) * 10) / 10;
+
+  test("stop then no further message: score 0, Low", () => {
+    const r = score("new", [firstAsk, booked]);
+    assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+    assert.equal(r.nextAction.title, "Close the lead, no further outreach");
+  });
+
+  test("stop then housing ask with move-in 21 days: 24, Potential, reopened, no -40", () => {
+    const r = score("new", [firstAsk, booked, reopen(21)]);
+    assert.deepEqual([r.score, r.bucket], [24, "Potential"]);
+    assert.ok(r.flags.includes("reopened"));
+    assert.ok(!r.flags.includes("stopped / booked elsewhere"));
+    assert.ok(!r.breakdown.some(l => l.points === RULES.message.stopped));
+    const ignored = r.breakdown.find(l => l.label === "Said they booked elsewhere (reopened, ignored)");
+    assert.equal(ignored.points, 0);
+    assert.equal(r.rawTotal, 24);
+    assert.equal(sum(r), r.rawTotal);
+    assert.equal(r.nextAction.title, "Nurture and check weekly");
+  });
+
+  test("stop then housing ask with move-in 10 days: High via the urgent override", () => {
+    const r = score("new", [firstAsk, booked, reopen(10)]);
+    assert.equal(r.bucket, "High");
+    assert.ok(r.flags.includes("urgent move-in"));
+    assert.ok(r.flags.includes("reopened"));
+    assert.equal(sum(r), r.rawTotal);
+    assert.equal(r.nextAction.title, "Call within 2 hours");
+  });
+
+  test("stop, reopen, then stop again: score 0, Low", () => {
+    const r = score("new", [firstAsk, msg({ status: "booked_elsewhere" }, 2), msg({ asked_housing: true, move_in_days: 21 }, 1), msg({ status: "not_interested" }, 0)]);
+    assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+    assert.ok(r.flags.includes("stopped / booked elsewhere"));
+    assert.ok(!r.flags.includes("reopened"));
+    assert.equal(sum(r), r.rawTotal);
+  });
+
+  test("a reopened lead that ends Low is never told to stop selling", () => {
+    const r = score("new", [msg({ status: "booked_elsewhere" }, 26), msg({ asked_housing: true }, 25)]);
+    assert.equal(r.bucket, "Low");
+    assert.ok(r.flags.includes("reopened"));
+    assert.notEqual(r.nextAction.title, "Stop active selling");
+  });
+
+  describe("identical timestamps are ordered by event id", () => {
+    const same = (id, fields) => ({ ...msg(fields, 0), id });
+    const t1 = { ...firstAsk, id: 1 };
+
+    test("stop (id 2) then ask (id 3) in the same second: reopened, 24, Potential", () => {
+      const events = [same(3, { asked_housing: true, move_in_days: 21 }), same(2, { status: "booked_elsewhere" }), t1];
+      const r = score("new", events);
+      assert.deepEqual([r.score, r.bucket], [24, "Potential"]);
+      assert.ok(r.flags.includes("reopened"));
+    });
+
+    test("ask (id 3) then stop (id 4) in the same second: stopped, 0, Low", () => {
+      const events = [same(4, { status: "booked_elsewhere" }), same(3, { asked_housing: true, move_in_days: 21 }), t1];
+      const r = score("new", events);
+      assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+      assert.ok(r.flags.includes("stopped / booked elsewhere"));
+    });
+
+    test("ask with move-in 10 days after a same-second stop: High via the override", () => {
+      const r = score("new", [same(6, { asked_housing: true, move_in_days: 10 }), same(5, { status: "booked_elsewhere" })]);
+      assert.equal(r.bucket, "High");
+      assert.ok(r.flags.includes("reopened"));
+    });
+
+    test("stop, reopen, stop again, all in the same second: 0, Low", () => {
+      const r = score("new", [same(9, { status: "not_interested" }), same(7, { status: "booked_elsewhere" }), same(8, { asked_housing: true, move_in_days: 21 })]);
+      assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+    });
+  });
+});
+
 describe("move-in counts down from the message date", () => {
   test("7 days said 5 days ago is the 7-day tier with 2 days left", () => {
     const r = score("offer", [touch(), msg({ move_in_days: 7 }, 5)]);

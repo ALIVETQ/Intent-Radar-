@@ -125,7 +125,8 @@ function nextBestAction(lead, bucket, flags) {
       suggestedMessage: `Hi ${first}, here are three options near ${university} within your budget. The ones on your list go quickly. Want me to hold one?`,
     };
   }
-  if (bucket === "Potential") {
+  // A reopened lead asked about housing again, so even a Low one gets the nurture action, never "Stop active selling".
+  if (bucket === "Potential" || (bucket === "Low" && flags.includes("reopened"))) {
     return {
       title: "Nurture and check weekly",
       detail: "Early interest. Keep in touch with useful information each week.",
@@ -149,7 +150,15 @@ function nextBestAction(lead, bucket, flags) {
 }
 
 const isStop = fields => STOPPED.includes(fields.status);
-const byTime = (a, b) => new Date(a.created_at) - new Date(b.created_at);
+// Events with the same timestamp keep the order they were stored in, by event id.
+function compareIds(a, b) {
+  if (a == null || b == null) return 0;
+  const x = Number(a);
+  const y = Number(b);
+  if (Number.isFinite(x) && Number.isFinite(y)) return x - y;
+  return String(a).localeCompare(String(b));
+}
+const byTime = (a, b) => new Date(a.created_at) - new Date(b.created_at) || compareIds(a.id, b.id);
 
 // The newest message whose fields pass the test, or null.
 function newestWith(messages, test) {
@@ -159,12 +168,14 @@ function newestWith(messages, test) {
   return null;
 }
 
-// Stopped only while no message after the newest "booked elsewhere" or "not interested" asks about housing again.
+// The latest decisive message wins: a stop ("booked elsewhere" or "not interested") or a housing ask.
+// A housing ask after the newest stop reopens the lead; a stop after that closes it again.
 function stopState(messages) {
   const stop = newestWith(messages, isStop);
   if (!stop) return { stop: null, stopped: false, reopened: false };
-  const asksAgain = messages.some(m => byTime(m, stop) > 0 && m.fields.asked_housing === true);
-  return { stop, stopped: !asksAgain, reopened: asksAgain };
+  const decisive = newestWith(messages, f => isStop(f) || f.asked_housing === true);
+  const stopped = isStop(decisive.fields);
+  return { stop, stopped, reopened: !stopped };
 }
 
 export function compareLeads(a, b) {
@@ -253,8 +264,12 @@ export function scoreLead(lead, events, now = new Date()) {
   const objectionMessage = newestWith(messages, f => f.objection != null);
   count(objectionMessage, { objection: objectionMessage && objectionMessage.fields.objection });
 
+  // A reopened lead's stop no longer costs points; it stays in the breakdown as a 0-point line.
   const { stop, stopped, reopened } = stopState(messages);
-  count(stop, { status: stop && stop.fields.status });
+  if (stopped) count(stop, { status: stop.fields.status });
+  const ignoredStop = reopened
+    ? messageContributions({ status: stop.fields.status }).map(c => ({ label: `${c.label} (reopened, ignored)`, source: stop.source }))[0]
+    : null;
 
   const recentHousingAsk = messages.some(m => m.fields.asked_housing === true && ageOf(m) <= RULES.overrideWindowDays);
   const urgentMoveIn = Boolean(moveIn) && remaining <= RULES.urgentMoveInDays && ageOf(moveIn) <= RULES.urgentWindowDays
@@ -306,6 +321,9 @@ export function scoreLead(lead, events, now = new Date()) {
     .filter(l => l.source !== "crm" && l.source !== "timing")
     .map(l => ({ ...l, kind: "behaviour" }))
     .sort(bySize);
+  if (ignoredStop) {
+    breakdown.push({ key: `${ignoredStop.source}|${ignoredStop.label}`, label: ignoredStop.label, points: 0, source: ignoredStop.source, kind: "behaviour" });
+  }
   if (multiplier !== 1 && behaviour !== 0) {
     breakdown.push({ key: "multiplier", label: `Stage multiplier ×${multiplier}`, points: round1(behaviour * (multiplier - 1)), source: "crm", kind: "multiplier" });
   }

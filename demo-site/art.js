@@ -293,5 +293,10 @@ export function media(property, n = 0) {
     const file = `${property.id}-${n + 1}.${ext}`;
     if (photos.has(file)) return `<img class="media-photo" src="images/${file}" alt="Photo ${n + 1} of ${property.name}" loading="lazy">`;
   }
+  // One shared room photo for every picture without its own.
+  for (const ext of ["webp", "jpg", "png"]) {
+    const file = `rooms/all.${ext}`;
+    if (photos.has(file)) return `<img class="media-photo" src="images/${file}" alt="Example bedroom photo" loading="lazy">`;
+  }
   return roomArt(property, n);
 }

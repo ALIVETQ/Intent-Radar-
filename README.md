@@ -147,6 +147,8 @@ Room pictures and the map are original SVG illustrations in `demo-site/art.js`, 
 
 City cards on the home page work the same way: put `demo-site/images/cities/<city>.webp`, `.jpg` or `.png` (for example `cities/leeds.webp`) in place and list it in `photos.json` as `"cities/leeds.webp"`. A city without its own photo uses the shared `cities/all.*` if it is listed (it is now: one photo for every card), otherwise a flat leaf-green fill.
 
+A picture without its own photo uses the shared `rooms/all.*` if it is listed (it is now: one bedroom photo for every room picture), otherwise the drawn room.
+
 Photos must be royalty-free or your own. Never copy pictures from another company's website.
 
 ## Configuration

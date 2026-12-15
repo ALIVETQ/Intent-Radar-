@@ -6,7 +6,7 @@ import { setupMotion, revealOnScroll } from "./motion.js";
 mountChrome();
 await loadPhotos();
 
-/* ---------- Hero skyline: far, middle and near layers, each two identical panels for a seamless loop ---------- */
+/* ---------- Hero skyline: each layer is two identical panels, so the drift loops without a seam ---------- */
 
 const SKY = [["far", 240], ["mid", 150], ["near", 90]];
 const panel = ({ svg, spots }) => `<div class="sky-panel">${svg}${spots.map(s =>

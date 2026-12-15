@@ -1,9 +1,5 @@
-// Home page motion: presentation only. Nothing here talks to the tracker or the network.
-//
-// Every looping animation is CSS on transform or opacity, so it runs on the compositor.
-// Loops pause when the tab is hidden or the hero is off screen. With prefers-reduced-motion,
-// nothing moves: no count-up, no scroll reveal, no mouse parallax, and CSS turns animations off.
-// Content is never hidden unless this script has started the scroll reveal (html.motion-ready).
+// Home page motion, presentation only: nothing here talks to the tracker or the network.
+// With prefers-reduced-motion nothing moves; content is hidden only once the scroll reveal has started.
 
 const root = document.documentElement;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -26,7 +22,7 @@ export function revealOnScroll(elements) {
 }
 
 function setupReveal() {
-  if (reduce.matches || !("IntersectionObserver" in window)) return;
+  if (reduce.matches) return;
   revealObserver = new IntersectionObserver(entries => {
     let batch = 0;
     for (const entry of entries) {
@@ -41,10 +37,9 @@ function setupReveal() {
 
 // The stat numbers count up from 0 once, when the strip comes into view. The HTML already holds the final values.
 function setupCountUp() {
+  if (reduce.matches) return;
   const strip = document.getElementById("stats");
-  const numbers = strip ? [...strip.querySelectorAll("[data-count-to]")] : [];
-  if (!numbers.length || reduce.matches || !("IntersectionObserver" in window)) return;
-  const finish = () => numbers.forEach(n => { n.textContent = n.dataset.countTo; });
+  const numbers = [...strip.querySelectorAll("[data-count-to]")];
   // Screen readers get the real number at once; only the visible digits count up.
   numbers.forEach(n => {
     const real = document.createElement("span");
@@ -61,7 +56,6 @@ function setupCountUp() {
     const start = performance.now();
     const duration = 900;
     const step = now => {
-      if (reduce.matches) { finish(); return; }
       const t = Math.min(1, (now - start) / duration);
       const eased = 1 - (1 - t) ** 3;
       for (const n of numbers) {
@@ -73,7 +67,6 @@ function setupCountUp() {
     requestAnimationFrame(step);
   }, { threshold: 0.6 });
   observer.observe(strip);
-  reduce.addEventListener("change", () => { if (reduce.matches) { observer.disconnect(); finish(); } }, { once: true });
 }
 
 // A few pixels of mouse parallax on the skyline layers. Mouse on a large screen only; never on touch.
@@ -105,9 +98,7 @@ function setupPausing(hero) {
   const sync = () => root.classList.toggle("motion-paused", document.hidden);
   document.addEventListener("visibilitychange", sync);
   sync();
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(([entry]) => hero.classList.toggle("is-offscreen", !entry.isIntersecting)).observe(hero);
-  }
+  new IntersectionObserver(([entry]) => hero.classList.toggle("is-offscreen", !entry.isIntersecting)).observe(hero);
 }
 
 export function setupMotion() {
@@ -115,8 +106,8 @@ export function setupMotion() {
   const sky = document.getElementById("hero-sky");
   setupReveal();
   setupCountUp();
-  if (hero) setupPausing(hero);
-  if (hero && sky) setupParallax(hero, sky);
+  setupPausing(hero);
+  setupParallax(hero, sky);
   reduce.addEventListener("change", () => { if (reduce.matches) revealAll(); });
   // If any later script fails, show everything rather than leave content waiting for a reveal.
   window.addEventListener("error", revealAll);

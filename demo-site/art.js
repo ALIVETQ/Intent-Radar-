@@ -86,7 +86,7 @@ export function heroLayer(name) {
     if (h > 40 && left > 10 && left + w < 1590) lit.push({ x: left + 5 + rand() * (w - 12), y: top + 8 + rand() * (h - 24) });
     x += w + rand() * 6;
   }
-  // A few lit windows, picked with the same seeded random so the art is the same on every visit.
+  // Seeded, so the same windows light up on every visit.
   const spots = [];
   for (let i = 0; i < spec.windows && lit.length; i++) {
     const spot = lit.splice(Math.floor(rand() * lit.length), 1)[0];
@@ -94,7 +94,7 @@ export function heroLayer(name) {
       left: +(spot.x / 16).toFixed(2),
       top: +(spot.y / 2).toFixed(2),
       duration: +(5 + rand() * 7).toFixed(1),
-      delay: -(+(rand() * 10).toFixed(1)),
+      delay: -(rand() * 10).toFixed(1),
     });
   }
   const svg = `<svg viewBox="0 0 1600 200" preserveAspectRatio="none" focusable="false">${shapes}</svg>`;

@@ -265,7 +265,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 /* ---------- Home ---------- */
 
 .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
-/* Hero background: a slow glow behind the headline and a three-layer skyline. Decorative, never clickable. */
+/* Hero background: a slow glow behind the headline and a three-layer skyline. */
 .hero-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .hero-glow {
   position: absolute;
@@ -295,7 +295,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .sky-mid  { --depth: 4; height: clamp(112px, 18vw, 210px); }
 .sky-near { --depth: 7; height: clamp(58px, 9vw, 104px); }
 
-/* Two identical panels side by side; moving by half the track loops without a seam. Far is slowest. */
+/* Two identical panels side by side; moving by half the track loops without a seam. */
 .sky-track { display: flex; width: max-content; height: 100%; animation: drift var(--speed, 120s) linear infinite; }
 .sky-panel { position: relative; flex: none; height: 100%; aspect-ratio: 8 / 1; }
 .sky-panel svg { display: block; width: 100%; height: 100%; }
@@ -416,7 +416,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 16px; }
 .city-grid > * { min-width: 0; }
 
-/* Shadow under each city card: it fades and grows on hover (opacity and transform only). */
+/* Shadow under each city card: it fades and grows on hover. */
 .city-cell { position: relative; }
 .city-cell::before {
   content: "";

@@ -40,14 +40,29 @@
           <button class="button button-primary" type="submit">Search homes</button>
         </form>
         <p class="search-message" id="search-message" role="status"></p>
-        <div class="near-route rise" style="--i:8" role="img" aria-label="Illustration: a home and a campus joined by a short walking route, about 6 minutes">
-          <svg viewBox="0 0 320 84" aria-hidden="true" focusable="false">
-            <path class="route-line" d="M46 62 C110 2 210 2 274 62" />
-            <g class="route-home"><path d="M16 66 V46 L32 33 L48 46 V66Z" /><path d="M28 66 V55 H36 V66" /></g>
-            <g class="route-campus"><path d="M268 44 L290 32 L312 44Z" /><path d="M272 66 V46 M282 66 V46 M298 66 V46 M308 66 V46 M268 66 H312" /></g>
-          </svg>
-          <span class="route-dot" aria-hidden="true"></span>
-          <span class="route-chip label" aria-hidden="true">6 min walk</span>
+        <div class="near-scene rise" style="--i:8" role="img" aria-label="Illustration: a city map folds up, so 45 minutes by bus between home and campus becomes 6 minutes on foot">
+          <svg class="near-defs" aria-hidden="true" focusable="false"><defs><g id="near-map">
+            <rect width="464" height="56" fill="var(--bg-2)" />
+            <path d="M0 14 H464 M0 44 H464 M34 0 V56 M92 0 V56 M150 0 V56 M262 0 V56 M320 0 V56 M378 0 V56 M436 0 V56" stroke="var(--art-street)" stroke-width="4" fill="none" />
+            <path d="M42 20 H84 V38 H42Z M100 20 H142 V38 H100Z M270 20 H312 V38 H270Z M386 20 H428 V38 H386Z" fill="var(--art-block)" opacity=".55" />
+            <path d="M328 20 H370 V38 H328Z" fill="var(--art-leaf)" opacity=".4" />
+            <path d="M188 -4 C170 18 226 36 204 60" stroke="var(--art-river)" stroke-width="20" fill="none" />
+            <path d="M0 44 H92 V14 H262 V44 H378 V14 H464" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round" fill="none" />
+            <path d="M0 1 H464 M0 55 H464" stroke="var(--ink)" stroke-width="2" fill="none" />
+          </g></defs></svg>
+          <div class="near-stage" aria-hidden="true">
+            <span class="near-chip label"><span class="near-roll"><span class="near-mins"><b>45</b><b>38</b><b>30</b><b>22</b><b>14</b><b>6</b></span></span> min <span class="near-roll near-roll-mode"><span class="near-mode"><b>by bus</b><b>on foot</b></span></span></span>
+            <span class="near-pleat" style="--p:0"><svg viewBox="0 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:1"><svg viewBox="58 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:2"><svg viewBox="116 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:3"><svg viewBox="174 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:4"><svg viewBox="232 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:5"><svg viewBox="290 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:6"><svg viewBox="348 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <span class="near-pleat" style="--p:7"><svg viewBox="406 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
+            <svg class="near-end near-home" viewBox="0 0 48 52"><path d="M6 50 V22 L24 6 L42 22 V50Z" /><path d="M19 50 V34 H29 V50" class="near-light" /></svg>
+            <svg class="near-end near-campus" viewBox="0 0 60 52"><path d="M10 24 H50 V46 H10Z" /><path d="M16 46 V28 H22 V46 M27 46 V28 H33 V46 M38 46 V28 H44 V46" class="near-light" /><path d="M4 24 L30 6 L56 24Z M4 46 H56 V50 H4Z" /></svg>
+          </div>
         </div>
       </div>
     </section>

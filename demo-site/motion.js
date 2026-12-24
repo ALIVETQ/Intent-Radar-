@@ -101,11 +101,22 @@ function setupPausing(hero) {
   new IntersectionObserver(([entry]) => hero.classList.toggle("is-offscreen", !entry.isIntersecting)).observe(hero);
 }
 
+// The map under the search box starts flat, then folds shut once after the scene has risen into view.
+function setupNearScene() {
+  if (reduce.matches) return;
+  const scene = document.querySelector(".near-scene");
+  scene.classList.add("is-far");
+  Promise.allSettled(scene.getAnimations().map(a => a.finished)).then(() => {
+    setTimeout(() => scene.classList.remove("is-far"), 700);
+  });
+}
+
 export function setupMotion() {
   const hero = document.querySelector(".hero");
   const sky = document.getElementById("hero-sky");
   setupReveal();
   setupCountUp();
+  setupNearScene();
   setupPausing(hero);
   setupParallax(hero, sky);
   reduce.addEventListener("change", () => { if (reduce.matches) revealAll(); });

@@ -314,7 +314,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 @keyframes twinkle { 0%, 38%, 72%, 100% { opacity: .3; } 46%, 60% { opacity: 1; } }
 
 /* Loops stop while the tab is hidden or the hero is scrolled away. */
-.motion-paused .hero *, .hero.is-offscreen *, .motion-paused .near-route * { animation-play-state: paused !important; }
+.motion-paused .hero *, .hero.is-offscreen * { animation-play-state: paused !important; }
 
 /* ---------- Hero entrance: words, subtitle, search and stats rise in turn ---------- */
 
@@ -357,55 +357,64 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 /* In the hero it can sit over the skyline, where coral text would drop below AA. */
 .hero .search-message { color: var(--ink); }
 
-/* The "near" idea: a home and a campus joined by a short route, with a dot walking it. */
-.near-route { position: relative; width: 320px; max-width: 100%; height: 84px; margin: 4px auto 0; }
-.near-route svg { display: block; width: 320px; height: 84px; overflow: visible; }
-.route-line { fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-dasharray: .5 7; }
-.route-home path, .route-campus path { fill: var(--bg-2); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.route-campus path:last-child { fill: none; }
-.route-dot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  transform: translate3d(160px, 17px, 0);
-  animation: walk 4.8s ease-in-out 1.4s infinite both;
+/* The "near" idea: a strip of city map folds shut like a paper map and pulls home and campus together.
+   The folded state is the default, so it also shows with reduced motion and without JavaScript.
+   Every part is placed from --s (strip length, 1 = flat) and moves on one shared curve, so the seams stay closed. */
+.near-scene { container-type: inline-size; width: 100%; max-width: 572px; margin: 4px auto 0; --s: .24; --fold: 1; }
+.near-scene.is-far { --s: 1; --fold: 0; }
+.near-defs { position: absolute; width: 0; height: 0; }
+.near-stage { --w: calc((100cqw - 108px) / 8); --move: 760ms var(--ease-spring); position: relative; height: 116px; }
+.near-pleat, .near-end { position: absolute; left: 50%; }
+.near-pleat {
+  --turn: 1;
+  --lift: 0;
+  bottom: 0;
+  width: calc(var(--w) + .5px);
+  height: 56px;
+  transform-origin: 0 0;
+  transform:
+    translate(calc((var(--p) - 4) * var(--w) * var(--s)), calc(var(--lift) * var(--fold) * var(--w) * -.2126))
+    scaleX(var(--s))
+    skewY(calc(var(--turn) * var(--fold) * -12deg));
+  transition: transform var(--move);
 }
-/* Points sampled along the route curve (M46 62 C110 2 210 2 274 62). */
-@keyframes walk {
-  0%   { transform: translate3d(46px, 62px, 0); opacity: 0; }
-  5%   { opacity: 1; }
-  7%   { transform: translate3d(66px, 46px, 0); }
-  14%  { transform: translate3d(88px, 33px, 0); }
-  21%  { transform: translate3d(111px, 24px, 0); }
-  28%  { transform: translate3d(136px, 19px, 0); }
-  35%  { transform: translate3d(160px, 17px, 0); }
-  42%  { transform: translate3d(185px, 19px, 0); }
-  49%  { transform: translate3d(209px, 24px, 0); }
-  56%  { transform: translate3d(232px, 33px, 0); }
-  63%  { transform: translate3d(254px, 46px, 0); }
-  70%  { transform: translate3d(274px, 62px, 0); opacity: 1; }
-  78%, 100% { transform: translate3d(274px, 62px, 0); opacity: 0; }
-}
-.route-chip {
+/* Every second pleat faces the other way: it starts at the top of the crease and is in shade. */
+.near-pleat:nth-of-type(odd) { --turn: -1; --lift: 1; }
+.near-pleat svg { width: 100%; height: 100%; }
+.near-pleat:nth-of-type(odd)::after { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: calc(var(--fold) * .16); transition: opacity 400ms ease; }
+.near-end { bottom: 6px; height: 56px; overflow: visible; fill: var(--bg-2); stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transition: transform var(--move); }
+.near-home   { width: 52px; margin-left: -46px; transform: translateX(calc(-4 * var(--w) * var(--s))); }
+.near-campus { width: 64px; margin-left: -10px; transform: translateX(calc(4 * var(--w) * var(--s))); }
+.near-light { fill: var(--accent); fill-opacity: var(--fold); transition: fill-opacity 300ms ease; }
+.near-chip {
   position: absolute;
   left: 50%;
-  top: 34px;
-  padding: 2px 8px;
+  top: 0;
+  display: inline-flex;
+  gap: .35em;
+  padding: 3px 10px;
   border: 1px solid var(--line-2);
   border-radius: var(--r);
   background: var(--bg-2);
   color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 20px;
   white-space: nowrap;
   transform: translateX(-50%);
-  animation: fade-in 500ms var(--ease-out) 1.3s both;
 }
-@keyframes fade-in { from { opacity: 0; } }
+.near-chip b { display: block; height: 20px; font-weight: 600; }
+.near-roll { display: block; width: 2ch; height: 20px; overflow: hidden; text-align: right; }
+.near-roll-mode { width: 6.4ch; text-align: left; }
+.near-mins, .near-mode { display: block; transition: transform 640ms var(--ease-out); }
+.near-mins { transform: translateY(calc(var(--fold) * -100px)); }
+.near-mode { transform: translateY(calc(var(--fold) * -20px)); }
+/* Going far at load is a jump, made while the scene is still hidden. */
+.near-scene.is-far :is(.near-pleat, .near-end, .near-mins, .near-mode, .near-light), .near-scene.is-far .near-pleat::after { transition: none; }
+/* Point at it and the map pulls open again; let go and it snaps shut. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .near-scene:hover { --s: 1; --fold: 0; }
+  .near-scene:hover .near-stage { --move: 520ms var(--ease-out); }
+}
 
 .stats { border-bottom: 1px solid var(--line); }
 .stats ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 0; max-width: var(--max); margin: 0 auto; padding: 18px var(--gutter); list-style: none; }

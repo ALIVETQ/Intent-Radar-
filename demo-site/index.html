@@ -27,12 +27,11 @@
 
   <main id="main">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-sky" id="hero-sky" aria-hidden="true"><div class="hero-glow"></div></div>
+      <div class="hero-sky" id="hero-sky" aria-hidden="true"></div>
       <div class="hero-inner">
-        <p class="label rise">Student homes · UK and beyond</p>
-        <h1 id="hero-title"><span class="word rise" style="--i:1">Live</span> <span class="word rise" style="--i:2"><span class="highlight hl"><span class="hl-base">near</span><span class="hl-fill" aria-hidden="true"><span>near</span></span></span></span> <span class="word rise" style="--i:3">the</span> <span class="word rise" style="--i:4">lecture</span> <span class="word rise" style="--i:5">hall.</span></h1>
-        <p class="hero-sub rise" style="--i:6">Rooms a short walk from campus, with the price per week shown up front.</p>
-        <form class="search rise" style="--i:7" id="search" role="search" novalidate>
+        <h1 id="hero-title">Live <span class="highlight hl"><span class="hl-base">near</span><span class="hl-fill" aria-hidden="true"><span>near</span></span></span> the lecture hall.</h1>
+        <p class="hero-sub">Rooms a short walk from campus, with the price per week shown up front.</p>
+        <form class="search" id="search" role="search" novalidate>
           <label class="visually-hidden" for="search-input">City or university</label>
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
           <input id="search-input" list="search-options" placeholder="Search a city or university" autocomplete="off">
@@ -41,7 +40,7 @@
         </form>
         <p class="search-message" id="search-message" role="status"></p>
       </div>
-      <div class="street rise" style="--i:8" id="street" role="img" aria-label="Illustration: a student walks from their room to the university, about 6 minutes away">
+      <div class="street" id="street" role="img" aria-label="Illustration: a student walks from their room to the university, about 6 minutes away">
         <div aria-hidden="true">
           <svg class="building room" id="street-room" viewBox="0 0 208 176">
             <path class="wall" d="M14 176 V64 H186 V176Z" />
@@ -92,19 +91,10 @@
       </div>
     </section>
 
-    <div class="stats rise" style="--i:9"><ul class="label" id="stats">
-      <li><strong data-count-to="12" style="--w:2ch">12</strong> demo homes</li>
-      <li><strong data-count-to="4" style="--w:1ch">4</strong> cities</li>
-      <li><strong data-count-to="10" style="--w:2ch">10</strong> universities</li>
-      <li>Updated live</li>
-    </ul></div>
-
     <section class="section" aria-labelledby="cities-title">
       <div class="section-head">
-        <div>
-          <p class="label">Where to study</p>
-          <h2 id="cities-title">Popular student cities</h2>
-        </div>
+        <h2 id="cities-title">Popular student cities</h2>
+        <p class="muted" id="totals"><span>12</span> demo homes in <span>4</span> cities, near <span>10</span> universities.</p>
       </div>
       <div class="tabs" role="tablist" aria-label="Country" id="country-tabs"></div>
       <div class="city-grid" id="city-grid" role="tabpanel" tabindex="0"></div>
@@ -112,31 +102,21 @@
 
     <section class="section" aria-labelledby="trending-title">
       <div class="section-head">
-        <div>
-          <p class="label">Most enquired</p>
-          <h2 id="trending-title">Trending this week</h2>
-        </div>
+        <h2 id="trending-title">Trending this week</h2>
+        <p class="muted">The four homes with the most enquiries.</p>
       </div>
       <ul class="cards cards-row" id="trending"></ul>
     </section>
 
-    <section class="section" aria-labelledby="how-title">
-      <div class="section-head">
-        <div>
-          <p class="label">Three steps</p>
-          <h2 id="how-title">How it works</h2>
-        </div>
-      </div>
+    <section class="section how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
       <ol class="steps" id="steps"></ol>
     </section>
 
     <section class="section" aria-labelledby="quotes-title">
       <div class="section-head">
-        <div>
-          <p class="label">Demo quotes</p>
-          <h2 id="quotes-title">What students say</h2>
-        </div>
-        <p class="muted small">Invented people and quotes, for the demo only.</p>
+        <h2 id="quotes-title">What students say</h2>
+        <p class="muted">Invented people and quotes, for the demo only.</p>
       </div>
       <ul class="quotes" id="quotes"></ul>
     </section>

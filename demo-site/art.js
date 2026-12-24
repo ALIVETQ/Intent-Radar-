@@ -35,7 +35,8 @@ function blocks(rand, fill, count, minH, maxH, y = 200, x0 = -10, x1 = 410) {
 }
 
 // City cards: the city's own photo if listed in images/photos.json (cities/<slug>.*), else the shared cities/all.*, else a flat fill.
-export function citySkyline(slug, name) {
+// The shared photo is framed differently per card (crop-1 to crop-3), so neighbours do not look identical.
+export function citySkyline(slug, name, n = 0) {
   for (const ext of ["webp", "jpg", "png"]) {
     const file = `cities/${slug}.${ext}`;
     if (photos.has(file)) return `<img class="art city-photo" src="images/${file}" alt="Photo of ${name}" loading="lazy">`;
@@ -43,19 +44,18 @@ export function citySkyline(slug, name) {
   // One shared photo for every city without its own. It shows somewhere else, so it is decorative here.
   for (const ext of ["webp", "jpg", "png"]) {
     const file = `cities/all.${ext}`;
-    if (photos.has(file)) return `<img class="art city-photo" src="images/${file}" alt="" loading="lazy">`;
+    if (photos.has(file)) return `<img class="art city-photo crop-${n % 4}" src="images/${file}" alt="" loading="lazy">`;
   }
   return `<span class="art city-fill" aria-hidden="true"></span>`;
 }
 
 /* ---------- Home hero skyline ---------- */
 
-// Three generic skyline layers (far, middle, near), drawn in a 1600 x 200 panel with the baseline at y = 200.
+// Two generic skyline layers (middle, near), drawn in a 1600 x 200 panel with the baseline at y = 200.
 // Original block shapes only, no real buildings. Colours are palette tokens, so they follow the light and dark themes.
 const HERO_LAYERS = {
-  far:  { fill: "var(--art-hero-far)", count: 26, minW: 44, maxW: 92, minH: 92, maxH: 192, windows: 0 },
-  mid:  { fill: "var(--art-hero-mid)", count: 34, minW: 32, maxW: 70, minH: 58, maxH: 142, windows: 6 },
-  near: { fill: "var(--art-hero-near)", count: 44, minW: 22, maxW: 58, minH: 22, maxH: 88, windows: 8 },
+  mid:  { fill: "var(--art-hero-mid)", count: 34, minW: 32, maxW: 70, minH: 58, maxH: 142 },
+  near: { fill: "var(--art-hero-near)", count: 44, minW: 22, maxW: 58, minH: 22, maxH: 88 },
 };
 
 function roof(rand, x, top, w, fill) {
@@ -66,11 +66,9 @@ function roof(rand, x, top, w, fill) {
   return "";
 }
 
-// Returns the panel's SVG and the lit-window spots as percentages of the panel, for HTML twinkle dots.
 export function heroLayer(name) {
   const spec = HERO_LAYERS[name];
   const rand = seeded(`hero-layer-${name}`);
-  const lit = [];
   let shapes = "";
   let x = -6;
   for (let i = 0; i < spec.count && x < 1606; i++) {
@@ -83,22 +81,9 @@ export function heroLayer(name) {
       const r = 8 + rand() * 9;
       shapes += `<circle cx="${(left + w + 2).toFixed(1)}" cy="${(200 - r * 1.1).toFixed(1)}" r="${r.toFixed(1)}" fill="${spec.fill}"/>`;
     }
-    if (h > 40 && left > 10 && left + w < 1590) lit.push({ x: left + 5 + rand() * (w - 12), y: top + 8 + rand() * (h - 24) });
     x += w + rand() * 6;
   }
-  // Seeded, so the same windows light up on every visit.
-  const spots = [];
-  for (let i = 0; i < spec.windows && lit.length; i++) {
-    const spot = lit.splice(Math.floor(rand() * lit.length), 1)[0];
-    spots.push({
-      left: +(spot.x / 16).toFixed(2),
-      top: +(spot.y / 2).toFixed(2),
-      duration: +(5 + rand() * 7).toFixed(1),
-      delay: -(rand() * 10).toFixed(1),
-    });
-  }
-  const svg = `<svg viewBox="0 0 1600 200" preserveAspectRatio="none" focusable="false">${shapes}</svg>`;
-  return { svg, spots };
+  return `<svg class="sky-${name}" viewBox="0 0 1600 200" preserveAspectRatio="none" focusable="false">${shapes}</svg>`;
 }
 
 /* ---------- Room interiors (400 x 250) ---------- */
@@ -187,7 +172,6 @@ export function mapArt(property, university, miles) {
   return `<svg class="art" viewBox="0 0 640 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Simplified map: ${property.name} is about ${miles} miles from ${university}">
     <rect width="640" height="240" fill="var(--art-ground)"/>${streets}
     <path d="M0 200 C120 170 220 230 360 196 S560 150 640 176" stroke="var(--art-river)" stroke-width="22" fill="none"/>
-    <rect x="${ux - 90}" y="150" width="70" height="44" rx="4" fill="var(--art-block)"/>
     <path d="M${px} ${py} Q${(px + ux) / 2} ${Math.min(py, uy) - 30} ${ux} ${uy}" stroke="${GOLD}" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/>
     <rect x="${ux - 8}" y="${uy - 8}" width="16" height="16" rx="2" fill="${INK}"/>
     <path d="M${px} ${py + 2} c-10 -14 -14 -20 -14 -28 a14 14 0 0 1 28 0 c0 8 -4 14 -14 28z" fill="${GOLD}"/><circle cx="${px}" cy="${py - 26}" r="5" fill="${INK}"/></svg>`;
@@ -265,10 +249,10 @@ export function media(property, n = 0) {
     const file = `${property.id}-${n + 1}.${ext}`;
     if (photos.has(file)) return `<img class="media-photo" src="images/${file}" alt="Photo ${n + 1} of ${property.name}" loading="lazy">`;
   }
-  // One shared room photo for every picture without its own.
+  // One shared room photo for every picture without its own, framed differently each time.
   for (const ext of ["webp", "jpg", "png"]) {
     const file = `rooms/all.${ext}`;
-    if (photos.has(file)) return `<img class="media-photo" src="images/${file}" alt="Example bedroom photo" loading="lazy">`;
+    if (photos.has(file)) return `<img class="media-photo crop-${(offset(property) + n) % 4}" src="images/${file}" alt="Example bedroom photo" loading="lazy">`;
   }
   return roomArt(property, n);
 }

@@ -3,6 +3,7 @@ import { validateNewLead } from "../js/signal.js";
 import { media, icon } from "./art.js";
 import { setupPresenter } from "./presenter.js";
 import { initTheme } from "../js/theme.js";
+import { CITIES, propertiesIn } from "./data.js";
 
 export { currentVisitor };
 const SAVED_KEY = "staynear.saved";
@@ -35,20 +36,24 @@ export function heartButton(property) {
 
 /* ---------- Property card (listings and the home page) ---------- */
 
+// ["Canal views", "Bike store"] reads as "Canal views, bike store".
+const tagLine = tags => tags.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)).join(", ");
+
 export function propertyCard(property, { price, oldPrice, near }) {
   return `<li class="card">
     <div class="card-media">
       ${media(property, 0)}
-      ${property.priceDrop ? `<span class="ribbon">Price drop</span>` : ""}
-      ${property.isNew ? `<span class="badge-new">New</span>` : ""}
+      <p class="flags">${property.priceDrop ? `<span class="flag">Price drop</span>` : ""}${property.isNew ? `<span class="flag is-new">New</span>` : ""}</p>
       ${heartButton(property)}
-      <span class="rating" aria-label="Rated ${property.rating} out of 5">${icon("star")}${property.rating}</span>
     </div>
     <div class="card-body">
-      <h3 class="card-title"><a href="property.html?id=${property.id}">${property.name}</a></h3>
-      <p class="card-sub">${property.street}</p>
+      <div class="card-top">
+        <h3 class="card-title"><a href="property.html?id=${property.id}">${property.name}</a></h3>
+        <span class="rating" role="img" aria-label="Rated ${property.rating} out of 5">${icon("star")}${property.rating}</span>
+      </div>
       <p class="card-near">${icon("pin")}${near}</p>
-      <ul class="chips">${property.tags.slice(0, 3).map(t => `<li>${t}</li>`).join("")}</ul>
+      <p class="card-sub">${property.street}</p>
+      <p class="card-sub">${tagLine(property.tags)}</p>
       <div class="card-foot">
         <p class="price-line"><span class="label">From <s>${money(oldPrice)}</s></span><span><strong>${money(price)}</strong> <span class="label">/wk</span></span></p>
         <button class="button button-outline" type="button" data-enquire="${property.id}">Enquire</button>
@@ -337,6 +342,7 @@ export function mountChrome() {
         <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27V14L16 5l11 9v13" fill="none" style="stroke: var(--accent)" stroke-width="2"/><path d="M11 27a5 5 0 0 1 10 0" fill="none" style="stroke: var(--ink)" stroke-width="2"/><circle cx="16" cy="16" r="2.2" style="fill: var(--accent)"/></svg>
         <span>stay<span class="brand-accent">near</span></span>
       </a>
+      <p class="demo-note">Demo<span class="demo-more"> site. All listings are made up.</span></p>
       <div class="account">
         <a class="label radar-link" href="../index.html" target="_blank" rel="noopener">Open Intent Radar</a>
         <div class="account" id="account"></div>
@@ -363,12 +369,7 @@ export function mountChrome() {
 
   const footer = $("#site-footer");
   footer.innerHTML = `<div class="footer-inner">
-      <p>StayNear is a made-up brand for a product demo.</p>
-      <p class="label footer-note">Demo site. All listings are made up.</p>
+      <p>StayNear is a made-up brand for a product demo. All listings are made up.</p>
+      <ul class="footer-cities">${Object.entries(CITIES).filter(([slug]) => propertiesIn(slug).length).map(([slug, c]) => `<li><a href="city.html?city=${slug}">${c.name}</a></li>`).join("")}</ul>
     </div>`;
-
-  const note = document.createElement("p");
-  note.className = "demo-note";
-  note.textContent = "Demo site. All listings are made up.";
-  document.body.append(note);
 }

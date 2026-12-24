@@ -10,16 +10,16 @@ html { scrollbar-gutter: stable; scrollbar-color: var(--line-2) transparent; }
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(60% 50% at 70% 100%, var(--accent-soft), transparent 70%) fixed, var(--bg);
+  background: var(--bg);
   color: var(--ink);
   font: 400 var(--fs-body)/1.55 var(--font-sans);
-  font-variant-numeric: tabular-nums;
   overflow-x: hidden;
 }
 
 button, input, select, textarea { font: inherit; }
+input, textarea { caret-color: var(--accent-text); }
 
-h1, h2, h3 { margin: 0; font-family: var(--font-sans); font-weight: 600; letter-spacing: -.02em; line-height: 1.08; }
+h1, h2, h3 { margin: 0; font-family: var(--font-sans); font-weight: 600; letter-spacing: -.02em; line-height: 1.08; text-wrap: balance; }
 h1 { font-size: clamp(32px, 4.5vw, var(--fs-title)); }
 h2 { font-size: clamp(26px, 3.2vw, 34px); }
 p { margin: 0; }
@@ -59,9 +59,8 @@ svg { display: block; }
 
 .container { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 .page { max-width: var(--max); margin: 0 auto; padding: 20px var(--gutter) 0; }
-.section { max-width: var(--max); margin: 0 auto; padding: 72px var(--gutter) 0; }
-.section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
-.section-head .label { margin-bottom: 8px; }
+.section { max-width: var(--max); margin: 0 auto; padding: clamp(64px, 8vw, 104px) var(--gutter) 0; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 24px; }
 
 /* ---------- Header ---------- */
 
@@ -70,7 +69,7 @@ svg { display: block; }
   top: 0;
   z-index: 40;
   min-height: var(--header-h);
-  background: color-mix(in srgb, var(--bg-2) 82%, transparent);
+  background: var(--bg-2);
   border-bottom: 1px solid var(--line);
 }
 
@@ -115,43 +114,34 @@ svg { display: block; }
 
 .skip:focus { top: 10px; }
 
-/* ---------- Footer and demo note ---------- */
+/* ---------- Demo note and footer ---------- */
 
-.site-footer { margin-top: 96px; border-top: 0; }
+.site-footer { margin-top: clamp(72px, 9vw, 120px); }
 
 .footer-inner {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 16px 32px;
   max-width: var(--max);
   margin: 0 auto;
-  padding: 32px var(--gutter) 96px;
+  padding: 40px var(--gutter);
   color: var(--muted);
   font-size: var(--fs-small);
 }
 
-.footer-note { color: var(--accent-text); }
+.footer-cities { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; }
+.footer-cities a { color: var(--ink); }
+.footer-cities a:hover { color: var(--accent-text); }
 
-.demo-note {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  z-index: 30;
-  padding: 6px 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r);
-  background: color-mix(in srgb, var(--bg-2) 92%, transparent);
-  color: var(--muted);
-  font: 500 var(--fs-label)/1.4 var(--font-sans);
-  letter-spacing: .01em;
-}
+/* Always in view: it sits in the sticky header. */
+.demo-note { margin-right: auto; padding-left: 16px; border-left: 1px solid var(--line-2); color: var(--muted); font-size: var(--fs-label); white-space: nowrap; }
 
 /* ---------- Entrance animation ---------- */
 
-.reveal { animation: rise var(--t-slow) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
-
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+@media (max-width: 760px) { .header-inner, .account { gap: 10px; } .demo-note { padding-left: 10px; } .demo-more { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

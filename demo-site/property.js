@@ -12,9 +12,7 @@ const WALK_MIN_PER_MILE = 20;
 const CYCLE_MIN_PER_MILE = 6;
 const DRIVE_MIN_PER_MILE = 4;
 const MIN_DRIVE = 3;
-const COUNT_UP_MS = 900;
 const TILES = 4;
-const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const property = propertyById(new URLSearchParams(location.search).get("id"));
 
@@ -31,10 +29,9 @@ if (!property) {
   $("#crumb-city").textContent = city.name;
   $("#crumb-city").href = `city.html?city=${property.city}`;
   $("#crumb-property").textContent = property.name;
-  $("#p-kicker").textContent = `${city.name} · Rated ${property.rating} of 5${property.isNew ? " · New" : ""}`;
+  $("#p-facts").textContent = `Rated ${property.rating} of 5${property.isNew ? " · New" : ""}`;
   $("#p-name").textContent = property.name;
   $("#p-street").textContent = property.street;
-  $("#p-tags").innerHTML = property.tags.map(t => `<li>${t}</li>`).join("");
   $("#p-about").textContent = `${property.name} is a made-up student building used to demo StayNear. It has ${property.rooms.length} room types and sits ${Math.min(...Object.values(property.distances))} miles from the nearest university.`;
 
   /* Save */
@@ -76,11 +73,18 @@ if (!property) {
   });
 
   /* Room types */
-  $("#p-rooms").innerHTML = property.rooms.map((r, i) => `<li class="room-card">
-    <div class="art">${media(property, i + 1)}</div>
+  $("#p-rooms").innerHTML = property.rooms.map((r, i) => `<li class="room-row">
+    <div class="room-photo">${media(property, i + 1)}</div>
     <h3>${r.type}</h3>
     <p class="price-line"><span class="label">From <s>${money(r.oldPrice)}</s></span><span><strong>${money(r.price)}</strong> <span class="label">/wk</span></span></p>
+    <button class="button button-outline" type="button" data-room="${i}"><span class="room-state">Select</span><span class="visually-hidden"> ${r.type}</span></button>
   </li>`).join("");
+  $("#p-rooms").addEventListener("click", event => {
+    const button = event.target.closest("[data-room]");
+    if (!button) return;
+    room = property.rooms[Number(button.dataset.room)];
+    renderBooking();
+  });
 
   /* Distance, map and travel times. Times are rough estimates from the distance in miles. */
   const universities = Object.entries(property.distances).sort((a, b) => a[1] - b[1]);
@@ -105,6 +109,11 @@ if (!property) {
     $("#b-price").textContent = money(room.price);
     $("#m-price").textContent = money(room.price);
     $("#b-room").textContent = `${room.type} selected`;
+    $("#p-rooms").querySelectorAll("[data-room]").forEach((button, i) => {
+      const on = property.rooms[i] === room;
+      button.classList.toggle("is-selected", on);
+      button.querySelector(".room-state").textContent = on ? "Selected" : "Select";
+    });
     const rent = room.price * BOOKING_WEEKS;
     $("#b-breakdown").innerHTML = `<dl>
       <div><dt>${room.type}, ${money(room.price)} × ${BOOKING_WEEKS} weeks</dt><dd>${money(rent.toLocaleString("en-GB"))}</dd></div>
@@ -154,20 +163,7 @@ if (!property) {
   $("#b-enquire").addEventListener("click", event => openEnquiry(property, event.currentTarget));
   $("#m-enquire").addEventListener("click", event => openEnquiry(property, event.currentTarget));
 
-  /* Social proof counts up once. */
-  const proof = $("#b-proof");
-  const target = property.enquiries;
-  const write = n => { proof.innerHTML = `<strong>${n}</strong> students enquired about this property`; };
-  if (REDUCED) write(target);
-  else {
-    const start = performance.now();
-    const step = now => {
-      const t = Math.min(1, (now - start) / COUNT_UP_MS);
-      write(Math.round(target * (1 - Math.pow(1 - t, 3))));
-      if (t < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
+  $("#b-proof").innerHTML = `<strong>${property.enquiries}</strong> students enquired about this property`;
 
   track("listing_view", { property_id: property.id, city: property.city });
 }

@@ -37,9 +37,8 @@
     <div id="property" hidden>
       <div class="property-head">
         <div>
-          <p class="label" id="p-kicker"></p>
-          <h1 id="p-name" class="reveal"></h1>
-          <p class="muted" id="p-street"></p>
+          <h1 id="p-name"></h1>
+          <p class="muted"><span id="p-street"></span> · <span id="p-facts"></span></p>
         </div>
         <div class="head-actions" id="p-save-slot"></div>
       </div>
@@ -48,34 +47,30 @@
 
       <div class="property-layout">
         <div class="property-main">
-          <ul class="chips chips-lg" id="p-tags" aria-label="Highlights"></ul>
-
-          <section class="panel reveal" aria-labelledby="rooms-title">
-            <p class="label">Room types</p>
-            <h2 id="rooms-title" class="panel-title">Pick your room</h2>
-            <ul class="room-cards" id="p-rooms"></ul>
+          <section class="block" aria-labelledby="rooms-title">
+            <h2 id="rooms-title">Pick your room</h2>
+            <ul class="room-rows" id="p-rooms"></ul>
           </section>
 
-          <section class="panel reveal" style="--i:1" aria-labelledby="distance-title">
-            <p class="label">Getting to class</p>
-            <h2 id="distance-title" class="panel-title">Distance from</h2>
-            <div class="distance">
+          <section class="block" aria-labelledby="distance-title">
+            <div class="distance-head">
+              <h2 id="distance-title">Distance from</h2>
               <label class="visually-hidden" for="p-university">University</label>
               <select id="p-university" class="select"></select>
+            </div>
+            <div class="distance">
               <div class="map" id="p-map"></div>
               <ul class="times" id="p-times"></ul>
             </div>
           </section>
 
-          <section class="panel reveal" style="--i:2" aria-labelledby="amenities-title">
-            <p class="label">In the building</p>
-            <h2 id="amenities-title" class="panel-title">Amenities</h2>
+          <section class="block" aria-labelledby="amenities-title">
+            <h2 id="amenities-title">Amenities</h2>
             <ul class="amenities" id="p-amenities"></ul>
           </section>
 
-          <section class="panel reveal" style="--i:3" aria-labelledby="about-title">
-            <p class="label">About</p>
-            <h2 id="about-title" class="panel-title">About this home</h2>
+          <section class="block" aria-labelledby="about-title">
+            <h2 id="about-title">About this home</h2>
             <p id="p-about" class="muted"></p>
           </section>
         </div>
@@ -92,7 +87,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
           </button>
           <div id="b-breakdown" class="breakdown" hidden></div>
-          <p class="proof"><span class="live-dot" aria-hidden="true"></span><span id="b-proof"></span></p>
+          <p class="proof" id="b-proof"></p>
         </aside>
       </div>
 

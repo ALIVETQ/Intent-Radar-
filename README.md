@@ -39,16 +39,18 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
 | Message: parent involved / objection / booked elsewhere or not interested | +10 / −5 / −40 |
 | Recency weight on web and message points | 1.0 up to 14 days, 0.5 up to 30, 0 after |
 | Stage points and multiplier: new / applied / offer / deposit paid / visa granted | 0 ×0.6 / 5 ×0.6 / 15 ×1.0 / 30 ×1.0 / 35 ×1.2 |
+| First source: counsellor / platform / referral / ambassador / website / Google search / paid ad / unknown | +40 / +35 / +25 / +15 / +10 / +10 / +5 / 0 |
+| Recency weight on source points, by the student's last activity (or the created date) | 1.0 up to 14 days, 0.5 up to 30, 0 after |
 | No activity for 21 days or more | −10 |
 
-Each message signal counts once per lead, from the newest message that has it, so repeating a message adds nothing, and the newest move-in statement replaces older ones. `score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket, in this order. A lead who booked elsewhere or is not interested is Low with a score of 0, until a later message asks about housing again ("reopened"; a plain "hello" does not count). A lead who asked about housing in the last 7 days and has 14 days or fewer left before moving in is High ("urgent move-in"). A lead at deposit paid or visa granted who asked about housing in the last 30 days is High. Leads with equal scores are ordered by last activity, then name. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
+Each message signal counts once per lead, from the newest message that has it, so repeating a message adds nothing, and the newest move-in statement replaces older ones. `score = clamp(behaviour × multiplier + source points + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket, in this order. A lead who booked elsewhere or is not interested is Low with a score of 0, until a later message asks about housing again ("reopened"; a plain "hello" does not count). A lead who asked about housing in the last 7 days and has 14 days or fewer left before moving in is High ("urgent move-in"). A lead at deposit paid or visa granted who asked about housing in the last 30 days is High. Leads with equal scores are ordered by last activity, then name. A Medium lead sent by a counsellor or platform gets "Call today" as its next action. All the rules are in `RULES` in `js/scoring.js`; `ARCHITECTURE.md` section 7 describes the original set, without source points.
 
 ## Clean intake (Part 1)
 
 Every lead and event is saved by one Postgres function, `intake_touch`, defined in `supabase/part1.sql`. Run that file once in the Supabase SQL Editor before deploying this version: without it nothing can be saved.
 
 - **One student, one lead.** A touch matches a lead by phone, then by email. A partner's own phone or email never matches. If the phone and email belong to two different leads, the phone wins and the lead is tagged "Needs review".
-- **Source.** `lead_source` is where the student came from (search, paid, counsellor, platform, referral, ambassador, direct, unknown). The first known one is kept; `latest_source` follows every touch that has a source. `events.source` is still the medium: web, whatsapp or call.
+- **Source.** `lead_source` is where the student came from (search, paid, counsellor, platform, referral, ambassador, direct, unknown). The first known one is kept; `latest_source` follows every touch that has a source. The board shows `direct` as "Website" and `search` as "Google search". `events.source` is still the medium: web, whatsapp or call.
 - **No double saves.** Each action has one `request_id`. Sending it again returns the first result.
 - **Raw log.** Every request is kept in `intake_raw` with its status and any error.
 
@@ -108,7 +110,7 @@ node --test
 - `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
-- `test/intake.test.mjs` covers source detection, consent, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
+- `test/intake.test.mjs` covers source names, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
 - `test/intake.db.test.mjs` runs `supabase/part1.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
 
 ```
@@ -120,8 +122,8 @@ node --test test/intake.db.test.mjs
 
 The console at the bottom of the page (click it or press **S**) is where the presenter plays the student.
 
-1. Pick a lead, or "New number…" to create one (name plus a phone like `+919812345678`).
-2. Optionally set where they came from and a partner (a partner decides the source).
+1. Pick a lead, or "New lead…" to create one (name plus a phone like `+919812345678`).
+2. Set where they came from. Counsellor, Platform and Ambassador show a Partner box; Referral asks for the phone of the person who referred them. A lead's first source never changes, so pick "New lead…" to test another channel.
 3. Choose WhatsApp, Call note or Web. For messages, type one or use a "Try:" sample, then press Send (or Enter).
 4. The read-out shows what was understood. The lead's row pings, its score counts to the new value, it moves if its bucket changes, and a toast appears top-right. Click the toast to open the lead.
 
@@ -157,8 +159,8 @@ Click any row on the board, or focus it and press Enter, to open that lead's det
 
 - **Sign-in** (name, an international phone number and an optional email) finds or creates the lead through `intake_touch`. A new lead gets `crm_stage` "new" and an owner from the board's round-robin `nextOwner`.
 - **Tracking** starts only after the visitor accepts. Until sign-in, events carry an anonymous browser ID and no phone; signing in links them to the lead. Each of `listing_view`, `room_saved`, `price_view` and `enquiry_started` is sent at most once per property per browser session. A failed write is retried once after 2 seconds with the same `request_id`.
-- **Source.** `?partner=<id>`, `?ref=<phone>` and `utm_*` are read from the URL. A known partner gives its type, `ref` gives referral, `utm_medium` `cpc` or `paid` gives paid, a search engine referrer gives search, and anything else is direct. The first touch is saved in the browser only after the visitor accepts; before that it is in memory and is carried along by links on the site. After a decline it is neither stored nor sent. Try `demo-site/?partner=lantern-advisors`.
-- **Enquiries** go through `sendMessage` from `js/signal.js` as a WhatsApp message, so Gemini reads them through n8n (or the local rules if n8n is down). The thank-you screen says which reader it was.
+- **Source.** Every lead and event from the site has the source `direct`, shown as "Website". Other channels are tested in the board's console.
+- **Enquiries** go through `sendMessage` from `js/signal.js` as a WhatsApp message, so Gemini reads them through n8n (or the local rules if n8n is down). Their `request_id` starts with `web-enquiry-`, which makes the board's timeline show "Website enquiry". The thank-you screen says which reader it was.
 - **Presenter view.** Press **D** on any page. A panel marked "Presenter view, not shown to students" shows the signed-in visitor's live score, bucket, flags, reasons and next best action. It runs `scoreLead` from `js/scoring.js` unchanged and refreshes every 4 seconds. "Reset demo visitor" in the panel signs out and clears everything StayNear stored, so the demo can start again.
 
 The Supabase URL and publishable key come only from `js/config.js`. The site has no keys of its own.

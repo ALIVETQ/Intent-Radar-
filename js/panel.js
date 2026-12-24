@@ -1,6 +1,6 @@
 import { REDUCED, el, setText } from "./ui.js";
-import { validateNewLead } from "./signal.js";
-import { SOURCE_NAMES } from "./sources.js";
+import { PHONE_PATTERN, validateNewLead } from "./signal.js";
+import { SOURCE_NAMES, PARTNER_SOURCES, sourceOf, sourceName } from "./sources.js";
 
 const NEW_LEAD = "__new__";
 const SAMPLES = [
@@ -29,6 +29,10 @@ export function createPanel({ onMessage, onWeb }) {
   const email = $("c-email");
   const cameFrom = $("c-source");
   const partner = $("c-partner");
+  const partnerBox = $("c-partner-box");
+  const referrer = $("c-referrer");
+  const referrerBox = $("c-referrer-box");
+  const originNote = $("c-origin-note");
   const text = $("c-text");
   const count = $("c-count");
   const send = $("c-send");
@@ -37,13 +41,15 @@ export function createPanel({ onMessage, onWeb }) {
   const readBy = $("c-readby");
   const lines = $("c-fields");
   const status = $("c-status");
-  const errors = { name: $("c-name-error"), phone: $("c-phone-error"), email: $("c-email-error"), text: $("c-text-error") };
+  const errors = { name: $("c-name-error"), phone: $("c-phone-error"), email: $("c-email-error"), text: $("c-text-error"), referrer: $("c-referrer-error") };
   const options = form.querySelectorAll(".segment-option");
   const webButtons = form.querySelectorAll(".web-action");
 
   let source = "whatsapp";
   let busy = false;
   let leadSig = "";
+  let leadsByPhone = new Map();
+  let partners = [];
 
   function setOpen(open) {
     body.classList.toggle("console-open", open);
@@ -57,7 +63,7 @@ export function createPanel({ onMessage, onWeb }) {
     const node = errors[key];
     setText(node, message || "");
     node.hidden = !message;
-    const field = { name, phone, email, text }[key];
+    const field = { name, phone, email, text, referrer }[key];
     if (message) field.setAttribute("aria-invalid", "true"); else field.removeAttribute("aria-invalid");
   }
 
@@ -80,24 +86,50 @@ export function createPanel({ onMessage, onWeb }) {
     setText(count, `${text.value.length}/${MAX_CHARS}`);
   }
 
-  // A partner decides the source, so its type is shown and the source picker is locked.
+  // Counsellor, Platform and Ambassador need a partner of that type; Referral needs the friend's phone.
   function syncOrigin() {
-    const type = partner.selectedOptions[0]?.dataset.type;
-    if (type) cameFrom.value = type;
-    cameFrom.disabled = Boolean(type);
+    const type = cameFrom.value;
+    const matching = PARTNER_SOURCES.includes(type) ? partners.filter(p => p.type === type) : [];
+    const current = partner.value;
+    partner.replaceChildren(...matching.map(p => new Option(p.name, p.id)));
+    if (matching.some(p => p.id === current)) partner.value = current;
+    partnerBox.hidden = !matching.length;
+    referrerBox.hidden = type !== "referral";
+    showError("referrer", "");
+  }
+
+  function syncNote() {
+    const chosen = leadsByPhone.get(lead.value);
+    const first = chosen ? sourceOf(chosen) : "unknown";
+    originNote.hidden = first === "unknown";
+    setText(originNote, first === "unknown" ? "" : `First source stays ${sourceName(first)}. Choose New lead to test another channel.`);
   }
 
   function origin() {
-    return { lead_source: cameFrom.value, partner_id: partner.value || null };
+    return {
+      lead_source: cameFrom.value,
+      partner_id: partner.value || null,
+      referrer_phone: cameFrom.value === "referral" ? referrer.value.trim() || null : null,
+    };
+  }
+
+  function referrerProblem(student) {
+    const { referrer_phone } = origin();
+    if (!referrer_phone) return "";
+    if (!PHONE_PATTERN.test(referrer_phone)) return "Use international format, or leave it empty.";
+    return referrer_phone === student ? "This is the student's own phone." : "";
   }
 
   function target() {
+    const referrerError = referrerProblem(lead.value === NEW_LEAD ? phone.value.trim() : lead.value);
+    showError("referrer", referrerError);
     if (lead.value !== NEW_LEAD) {
+      if (referrerError) return null;
       return { phone: lead.value, isNew: false, origin: origin() };
     }
     const problems = validateNewLead(name.value, phone.value, email.value);
     for (const key of ["name", "phone", "email"]) showError(key, problems[key]);
-    if (Object.keys(problems).length) return null;
+    if (Object.keys(problems).length || referrerError) return null;
     return { phone: phone.value.trim(), name: name.value.trim(), email: email.value.trim(), isNew: true, origin: origin() };
   }
 
@@ -125,12 +157,14 @@ export function createPanel({ onMessage, onWeb }) {
     name.value = "";
     phone.value = "";
     email.value = "";
+    referrer.value = "";
     if ([...lead.options].some(o => o.value === leadPhone)) {
       lead.value = leadPhone;
       newBox.hidden = true;
     } else {
       pendingSelect = leadPhone;
     }
+    syncNote();
   }
 
   let pendingSelect = null;
@@ -206,6 +240,7 @@ export function createPanel({ onMessage, onWeb }) {
     showError("name", "");
     showError("phone", "");
     showError("email", "");
+    syncNote();
     if (lead.value === NEW_LEAD) name.focus();
   });
 
@@ -225,6 +260,12 @@ export function createPanel({ onMessage, onWeb }) {
   }));
 
   function syncLeads(leads) {
+    leadsByPhone = new Map(leads.map(l => [l.phone, l]));
+    syncOptions(leads);
+    syncNote();
+  }
+
+  function syncOptions(leads) {
     const sorted = [...leads].sort((a, b) => (a.name || a.phone).localeCompare(b.name || b.phone));
     const sig = sorted.map(l => `${l.phone}|${l.name}`).join("\n");
     if (sig === leadSig && !pendingSelect) return;
@@ -236,7 +277,7 @@ export function createPanel({ onMessage, onWeb }) {
         option.value = l.phone;
         return option;
       });
-      const add = el("option", null, "New number…");
+      const add = el("option", null, "New lead…");
       add.value = NEW_LEAD;
       lead.replaceChildren(...items, add);
     }
@@ -247,29 +288,21 @@ export function createPanel({ onMessage, onWeb }) {
     newBox.hidden = lead.value !== NEW_LEAD;
   }
 
-  function syncPartners(partners) {
-    const current = partner.value;
-    partner.replaceChildren(new Option("No partner", ""), ...partners.map(p => {
-      const option = new Option(p.name, p.id);
-      option.dataset.type = p.type;
-      return option;
-    }));
-    partner.value = partners.some(p => p.id === current) ? current : "";
+  function syncPartners(rows) {
+    partners = rows;
     syncOrigin();
   }
 
   function selectLead(phoneNumber) {
     if (busy || lead.value === NEW_LEAD) return;
     if ([...lead.options].some(o => o.value === phoneNumber)) lead.value = phoneNumber;
+    syncNote();
   }
 
   cameFrom.replaceChildren(...Object.entries(SOURCE_NAMES).map(([value, label]) => new Option(label, value)));
   cameFrom.value = "unknown";
-  partner.addEventListener("change", () => {
-    if (!partner.value) cameFrom.value = "unknown";
-    syncOrigin();
-  });
-  syncPartners([]);
+  cameFrom.addEventListener("change", syncOrigin);
+  syncOrigin();
   setSource("whatsapp");
   updateCount();
   clearReadout("Send a message to see what the reader understood.");

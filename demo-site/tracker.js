@@ -5,17 +5,19 @@
 // Signing in or enquiring sends one touch that finds or creates the lead and links those events to it.
 // Nothing is tracked until the visitor accepts, and nothing after a decline.
 
-import { getLeads, getPartner, intakeTouch } from "../js/db.js";
+import { getLeads, intakeTouch } from "../js/db.js";
 import { nextOwner, sendMessage } from "../js/signal.js";
 import { propertyById, UNIVERSITIES } from "./data.js";
 import { createVisitorStore } from "./visitor.js";
-import { createSourceStore, detectTouch, partnerParam, touchPayload } from "./source.js";
 
 const TYPES = new Set(["listing_view", "room_saved", "price_view", "enquiry_started"]);
 // Each of these is sent at most once per property in this browser session.
 const ONCE_PER_SESSION = new Set(["listing_view", "price_view", "enquiry_started", "room_saved"]);
 const IDENTITY_KEY = "staynear.visitor";
 const SENT_KEY = "staynear.sent";
+// Everything from this site counts as "Website" in Intent Radar.
+const ORIGIN = { lead_source: "direct" };
+const ENQUIRY_PREFIX = "web-enquiry-";
 const DUPLICATE_MS = 500;
 const RETRY_MS = 2000;
 
@@ -29,7 +31,6 @@ function storageArea(name) {
 const local = storageArea("localStorage");
 const session = storageArea("sessionStorage");
 const store = createVisitorStore(local);
-const sources = createSourceStore(local);
 
 // ui.js turns these into toasts, so this module needs no UI imports.
 function note(message) {
@@ -57,8 +58,6 @@ function remove(storage, key) {
 export const currentVisitor = () => readJson(local, IDENTITY_KEY, null);
 export const consentChoice = () => store.consent();
 export const visitorId = () => store.id();
-export const firstTouch = () => sources.first();
-export const latestTouch = () => sources.latest();
 
 function changed() {
   window.dispatchEvent(new CustomEvent("staynear:visitor"));
@@ -68,28 +67,6 @@ function updateIdentity(phone, patch) {
   const latest = currentVisitor();
   if (latest && latest.phone === phone) writeJson(local, IDENTITY_KEY, { ...latest, ...patch });
 }
-
-/* ---------- Where the visitor came from ---------- */
-
-let arrival = null;
-
-// Every write waits for this, so an early event cannot go out without its source.
-const arrived = (async () => {
-  const { search = "" } = window.location || {};
-  const referrer = window.document ? window.document.referrer : "";
-  const id = partnerParam(search);
-  let partner = null;
-  if (id) {
-    try { partner = await getPartner(id); } catch { /* treated as an unknown partner */ }
-  }
-  arrival = detectTouch({ search, referrer, partner });
-  sources.arrive(arrival);
-  if (store.consent() === "accepted") sources.save();
-  changed();
-})();
-
-// The source is only shared after the visitor accepts.
-const origin = touch => (store.consent() === "accepted" ? touchPayload(touch) : {});
 
 /* ---------- Linking the visitor to a lead ---------- */
 
@@ -110,14 +87,13 @@ function identify() {
   if (linking) return linking.then(identify);
 
   linking = (async () => {
-    await arrived;
     const request_id = crypto.randomUUID();
     for (let tries = 1; tries <= 2; tries++) {
       try {
         const owner = visitor.synced ? null : nextOwner(await getLeads());
         const saved = await intakeTouch({
           request_id, phone: visitor.phone, name: visitor.name, email: visitor.email, owner,
-          visitor_id: id, ...origin(sources.first()),
+          visitor_id: id, ...ORIGIN,
         });
         updateIdentity(visitor.phone, { synced: true, leadPhone: saved.lead_phone, mergedId: id, merged: (visitor.merged || 0) + saved.merged_events });
         changed();
@@ -142,8 +118,6 @@ function identify() {
 
 export function setConsent(choice) {
   store.setConsent(choice);
-  if (choice === "accepted") sources.save();
-  else sources.clearSaved();
   changed();
   if (choice === "accepted") identify();
 }
@@ -154,12 +128,10 @@ export function signIn({ name, phone, email = "" }) {
   return identify();
 }
 
-// A new person may use this device next, so they get a fresh anonymous ID and source.
+// A new person may use this device next, so they get a fresh anonymous ID.
 function startFresh() {
   store.clearId();
   store.id();
-  sources.restart(arrival);
-  if (store.consent() === "accepted") sources.save();
   changed();
 }
 
@@ -218,7 +190,6 @@ export async function track(type, detail = {}) {
   };
 
   // Signed in with a lead: send the phone too. Otherwise send it anonymously.
-  await arrived;
   const linked = await identify();
   // If someone else took over meanwhile, this event stays with the old browser ID.
   const visitor = linked && store.id() === id ? currentVisitor() : null;
@@ -232,17 +203,18 @@ export async function track(type, detail = {}) {
     type,
     text: `Tracked from demo site: ${property ? property.name : "StayNear"}`,
     fields: {},
-    ...origin(sources.latest()),
+    ...ORIGIN,
   });
   if (!saved) forget();
 }
 
 // An enquiry is read like a WhatsApp message through the same path as the board's signal console.
-// It is sent even after a decline, because the visitor typed and sent it; the browser ID and source are withheld.
+// It is sent even after a decline, because the visitor typed and sent it; the browser ID is withheld.
+// The request_id prefix lets the board show it as a website enquiry.
 export async function sendEnquiry({ name, phone, text }) {
   const before = currentVisitor();
   if (before && before.phone !== phone) {
-    // Someone else is using this device: a fresh browser ID, but the same visit, so the source stays.
+    // Someone else is using this device: a fresh browser ID keeps the visits apart.
     store.clearId();
     signIn({ name, phone });
   }
@@ -261,7 +233,8 @@ export async function sendEnquiry({ name, phone, text }) {
     text,
     owner,
     visitorId: id,
-    origin: origin(linked ? sources.latest() : sources.first()),
+    origin: ORIGIN,
+    requestPrefix: ENQUIRY_PREFIX,
     universities: Object.values(UNIVERSITIES).flat(),
   });
   // The message reached the database, so the lead exists now.

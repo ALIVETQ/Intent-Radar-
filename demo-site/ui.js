@@ -1,5 +1,4 @@
-import { track, currentVisitor, signIn, signOut, sendEnquiry, consentChoice, setConsent, latestTouch } from "./tracker.js";
-import { carryParams } from "./source.js";
+import { track, currentVisitor, signIn, signOut, sendEnquiry, consentChoice, setConsent } from "./tracker.js";
 import { validateNewLead } from "../js/signal.js";
 import { media, icon } from "./art.js";
 import { setupPresenter } from "./presenter.js";
@@ -327,30 +326,6 @@ function renderConsent() {
   consentBox.hidden = false;
 }
 
-/* ---------- Partner links ---------- */
-
-// Until the visitor chooses, their arrival is not stored, so links pass the partner, ref and utm values along.
-const carry = href => (consentChoice() ? href : carryParams(new URL(href, location.href), location.search));
-
-export function goTo(href) {
-  location.href = carry(href);
-}
-
-function wireLinks() {
-  const folder = new URL(".", location.href).href;
-  document.addEventListener("click", event => {
-    const link = event.target.closest("a[href]");
-    if (link && link.href.startsWith(folder)) link.href = carry(link.href);
-  }, { capture: true });
-}
-
-function renderPartner(box) {
-  const touch = latestTouch();
-  const name = touch && touch.partner_name;
-  box.hidden = !name;
-  if (name) $("#partner-name").textContent = name;
-}
-
 /* ---------- Page chrome ---------- */
 
 export function mountChrome() {
@@ -372,20 +347,17 @@ export function mountChrome() {
         </button>
       </div>
     </div>
-    <p class="partner-banner" id="partner-banner" hidden>Recommended by <strong id="partner-name"></strong></p>
     <p class="track-banner label" id="track-banner" hidden>Browsing anonymously. Sign in or send an enquiry to link this visit to you (demo)</p>`;
   const account = $("#account");
   const banner = $("#track-banner");
   const refresh = () => {
     renderAccount(account);
-    renderPartner($("#partner-banner"));
     banner.hidden = Boolean(currentVisitor()) || consentChoice() !== "accepted";
     renderConsent();
   };
   refresh();
   window.addEventListener("staynear:visitor", refresh);
   window.addEventListener("staynear:note", event => toast(event.detail));
-  wireLinks();
   setupPresenter();
   initTheme();
 

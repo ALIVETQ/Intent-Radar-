@@ -229,9 +229,10 @@ async function askWebhook(payload) {
 
 // Sends one WhatsApp message or call note. Returns who read it, the fields, and the lead it was saved on.
 // origin is where the student came from: lead_source, partner_id, referrer_phone and utm.
+// requestPrefix marks where the message was typed; the demo site uses "web-enquiry-".
 // n8n and the local fallback share one request_id, so a slow n8n run that finishes later saves nothing twice.
-export async function sendMessage({ phone, name, email, source, text, owner, visitorId, origin = {}, universities }) {
-  const touch = { request_id: crypto.randomUUID(), phone, name, email, owner, visitor_id: visitorId, source, text, ...origin };
+export async function sendMessage({ phone, name, email, source, text, owner, visitorId, origin = {}, requestPrefix = "", universities }) {
+  const touch = { request_id: `${requestPrefix}${crypto.randomUUID()}`, phone, name, email, owner, visitor_id: visitorId, source, text, ...origin };
   let fellBack = false;
   if (CONFIG.N8N_WEBHOOK_URL) {
     const reply = await askWebhook(touch);

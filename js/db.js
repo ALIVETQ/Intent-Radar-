@@ -40,11 +40,6 @@ export function getPartners() {
   return request("partners?select=id,name,type&order=name.asc");
 }
 
-export async function getPartner(id) {
-  const rows = await request(`partners?select=id,name,type&id=eq.${encodeURIComponent(id)}`);
-  return rows[0] || null;
-}
-
 export function getIdentities() {
   return request("lead_identities?select=kind,value,lead_phone&order=kind.desc,created_at.asc");
 }

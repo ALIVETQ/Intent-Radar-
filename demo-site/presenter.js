@@ -2,15 +2,15 @@
 // Scoring is ../js/scoring.js, used as it is; nothing here decides points or buckets.
 
 import { scoreLead } from "../js/scoring.js";
-import { getLeadWithEvents, getAnonymousEvents } from "../js/db.js";
-import { sourceName } from "../js/sources.js";
-import { currentVisitor, resetVisitor, consentChoice, visitorId, firstTouch, latestTouch } from "./tracker.js";
+import { getLeadWithEvents, getAnonymousEvents, getPartners } from "../js/db.js";
+import { currentVisitor, resetVisitor, consentChoice, visitorId } from "./tracker.js";
 
 const REFRESH_MS = 4000;
 const TYPING = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 let panel = null;
 let timer = null;
+let partners = [];
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -36,26 +36,9 @@ function identityLine(anonCount) {
   return `Anonymous visitor, ${anonCount} ${anonCount === 1 ? "event" : "events"}, not yet identified`;
 }
 
-function describeTouch(touch) {
-  const detail = touch.partner_name || touch.referrer_phone || (touch.utm && Object.values(touch.utm).join(", "));
-  return detail ? `${sourceName(touch.lead_source)} (${detail})` : sourceName(touch.lead_source);
-}
-
-// The detected source, and whether it is remembered yet.
-function sourceLine() {
-  const first = firstTouch();
-  const latest = latestTouch();
-  if (!first) return "Source: detecting";
-  const choice = consentChoice();
-  if (choice === "declined") return `Source: ${describeTouch(first)}. Not stored or sent, the visitor declined.`;
-  if (choice !== "accepted") return `Source: ${describeTouch(first)}. In memory only until the visitor accepts.`;
-  const same = describeTouch(first) === describeTouch(latest);
-  return same ? `Source: ${describeTouch(first)}` : `First source: ${describeTouch(first)}. Latest: ${describeTouch(latest)}`;
-}
-
 function render(body, { lead, events, error, anonCount }) {
   body.replaceChildren();
-  body.append(el("p", "label presenter-identity", identityLine(anonCount)), el("p", "label presenter-identity presenter-source", sourceLine()));
+  body.append(el("p", "label presenter-identity", identityLine(anonCount)));
   const visitor = currentVisitor();
   if (!visitor) {
     if (error) body.append(el("p", "presenter-error label", "Could not reach Intent Radar. Trying again in 4 seconds."));
@@ -69,7 +52,7 @@ function render(body, { lead, events, error, anonCount }) {
     return;
   }
 
-  const result = scoreLead(lead, events, new Date());
+  const result = scoreLead(lead, events, new Date(), partners);
   const score = el("div", "presenter-score");
   score.dataset.bucket = result.bucket;
   score.append(el("strong", null, String(result.score)), el("span", "label", result.bucket));
@@ -103,10 +86,12 @@ async function refresh() {
   const id = visitorId();
   const merged = Boolean(visitor && id && visitor.mergedId === id);
   try {
-    const [data, anon] = await Promise.all([
+    const [data, anon, partnerRows] = await Promise.all([
       visitor ? getLeadWithEvents(visitor.leadPhone || visitor.phone) : {},
       id && !merged ? getAnonymousEvents(id) : null,
+      partners.length ? partners : getPartners().catch(() => []),
     ]);
+    partners = partnerRows;
     render(body, { ...data, anonCount: anon ? anon.length : null });
   } catch {
     render(body, { error: true });

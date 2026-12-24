@@ -87,7 +87,7 @@ function rebuild(now) {
 
 function rank(leads, now) {
   return leads
-    .map(lead => ({ lead, result: scoreLead(lead, eventsByPhone.get(lead.phone) || [], now) }))
+    .map(lead => ({ lead, result: scoreLead(lead, eventsByPhone.get(lead.phone) || [], now, partners) }))
     .sort(compareLeads);
 }
 

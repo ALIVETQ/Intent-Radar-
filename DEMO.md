@@ -48,7 +48,7 @@ Say: "Losing a lead matters too. She drops out of the call list immediately, so 
 
 ## (f) A brand-new number (25 s)
 
-1. Lead: **New number…**. Name: **Test Student**. Phone: **+919812345678**.
+1. Lead: **New lead…**. Name: **Test Student**. Phone: **+919812345678**.
 2. Click **Try: offer and budget**: "Hi, I got my offer from King's College London for September. Do you have any rooms under £200 a week near campus? My dad is asking about the deposit."
 3. Press **Send**.
 4. Point at the read-out: university King's College London, city London, a monthly budget of about £865, parent yes, intake Sep 2027. A new blip pings into the Potential ring (score about 21), and the toast says **new lead**.

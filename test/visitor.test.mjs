@@ -135,19 +135,20 @@ describe("tracker", () => {
     assert.equal(sent[0].body.payload.type, "price_view");
   });
 
-  test("the source is sent after accepting, and withheld after a decline", async () => {
+  test("everything from the site has the source direct, whatever the link says or the visitor chose", async () => {
+    window.location = { search: "?partner=lantern-advisors&ref=919812345678&utm_medium=cpc" };
     tracker.setConsent("accepted");
     await tracker.track("listing_view", { property_id: "p3" });
-    assert.equal(sent[0].body.payload.lead_source, "direct");
-
     tracker.setConsent("declined");
-    assert.equal(local.getItem("staynear_source"), null);
-    sent.length = 0;
     await tracker.signIn({ name: "Asha", phone: "+919812345678" });
-    const touch = sent.find(s => s.url.includes("/rpc/")).body.payload;
-    assert.equal(touch.phone, "+919812345678");
-    assert.equal(touch.visitor_id, null);
-    for (const key of ["lead_source", "partner_id", "referrer_phone", "utm"]) assert.equal(key in touch, false);
+    delete window.location;
+    const touches = sent.filter(s => s.url.includes("/rpc/")).map(s => s.body.payload);
+    assert.equal(touches.length, 2);
+    assert.equal(touches[1].visitor_id, null, "no browser ID after a decline");
+    for (const touch of touches) {
+      assert.equal(touch.lead_source, "direct");
+      for (const key of ["partner_id", "referrer_phone", "utm"]) assert.equal(key in touch, false);
+    }
   });
 
   test("signing in links the browser ID to the lead in one call", async () => {
@@ -160,30 +161,22 @@ describe("tracker", () => {
     assert.equal(touches[0].body.payload.type, undefined, "a sign-in is not an event");
   });
 
-  test("an enquiry with another phone switches to that person and keeps the partner source", async () => {
-    // The partner link was opened on an earlier page, so only the saved source knows it.
-    const partner = { lead_source: "counsellor", partner_id: "lantern-advisors" };
-    const page = fakeStorage();
-    page.setItem(CONSENT_KEY, "accepted");
-    page.setItem("staynear_source", JSON.stringify({ first: partner, latest: partner }));
-    window.localStorage = page;
-    const site = await import("../demo-site/tracker.js?switch");
-    window.localStorage = local;
-
-    await site.signIn({ name: "Asha", phone: "+919812345678", email: "asha@x.com" });
-    const ashaId = site.visitorId();
-    await site.sendEnquiry({ name: "Asha", phone: "+919812345678", text: "hi" });
-    assert.equal(site.visitorId(), ashaId, "the same phone changes nothing");
+  test("an enquiry with another phone switches to that person, marked as a website enquiry", async () => {
+    tracker.setConsent("accepted");
+    await tracker.signIn({ name: "Asha", phone: "+919812345678", email: "asha@x.com" });
+    const ashaId = tracker.visitorId();
+    await tracker.sendEnquiry({ name: "Asha", phone: "+919812345678", text: "hi" });
+    assert.equal(tracker.visitorId(), ashaId, "the same phone changes nothing");
 
     sent.length = 0;
-    await site.sendEnquiry({ name: "Ben", phone: "+447700900300", text: "hello" });
-    assert.equal(site.currentVisitor().phone, "+447700900300");
-    assert.notEqual(site.visitorId(), ashaId);
+    await tracker.sendEnquiry({ name: "Ben", phone: "+447700900300", text: "hello" });
+    assert.equal(tracker.currentVisitor().phone, "+447700900300");
+    assert.notEqual(tracker.visitorId(), ashaId);
     const touches = sent.filter(s => s.url.includes("/rpc/")).map(s => s.body.payload);
-    assert.ok(touches.some(t => t.text === "hello"));
+    assert.match(touches.find(t => t.text === "hello").request_id, /^web-enquiry-/);
     for (const t of touches) {
-      assert.deepEqual([t.name, t.phone, t.visitor_id], ["Ben", "+447700900300", site.visitorId()]);
-      assert.deepEqual([t.lead_source, t.partner_id], ["counsellor", "lantern-advisors"]);
+      assert.deepEqual([t.name, t.phone, t.visitor_id], ["Ben", "+447700900300", tracker.visitorId()]);
+      assert.equal(t.lead_source, "direct");
       assert.ok(!t.email, "the first person's email is not carried over");
     }
   });

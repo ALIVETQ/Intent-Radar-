@@ -1,8 +1,7 @@
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { detectTouch, createSourceStore, carryParams, touchPayload, SOURCE_KEY } from "../demo-site/source.js";
-import { sourceLabel, sourceOf, originRows } from "../js/sources.js";
+import { SOURCE_NAMES, sourceLabel, sourceOf, originRows } from "../js/sources.js";
 import { sendMessage, sendWebEvent, validateNewLead } from "../js/signal.js";
 import { intakeTouch } from "../js/db.js";
 import { CONFIG } from "../js/config.js";
@@ -10,85 +9,6 @@ import { scoreLead } from "../js/scoring.js";
 
 const LANTERN = { id: "lantern-advisors", name: "Lantern Study Advisors", type: "counsellor" };
 const json = body => new Response(JSON.stringify(body), { status: 200 });
-
-function fakeStorage() {
-  const map = new Map();
-  return { map, getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k) };
-}
-
-describe("source detection", () => {
-  const source = options => detectTouch(options).lead_source;
-
-  test("a known partner gives its own type, whatever else is in the link", () => {
-    for (const type of ["counsellor", "platform", "ambassador"]) {
-      assert.equal(source({ search: "?partner=x&utm_medium=cpc&ref=919812345678", partner: { id: "x", name: "X", type } }), type);
-    }
-  });
-  test("ref gives referral, with or without an escaped plus", () => {
-    for (const ref of ["+919812345678", "%2B919812345678", "919812345678"]) {
-      const touch = detectTouch({ search: `?ref=${ref}` });
-      assert.equal(touch.lead_source, "referral");
-      assert.equal(touch.referrer_phone, "+919812345678");
-    }
-  });
-  test("utm_medium cpc or paid gives paid, and utm values are kept", () => {
-    assert.equal(source({ search: "?utm_medium=cpc" }), "paid");
-    const touch = detectTouch({ search: "?utm_medium=Paid&utm_source=meta", referrer: "https://www.google.com/" });
-    assert.equal(touch.lead_source, "paid");
-    assert.deepEqual(touch.utm, { utm_source: "meta", utm_medium: "Paid" });
-  });
-  test("a search engine referrer gives search; lookalikes do not", () => {
-    assert.equal(source({ referrer: "https://www.google.co.uk/" }), "search");
-    assert.equal(source({ referrer: "https://duckduckgo.com/" }), "search");
-    assert.equal(source({ referrer: "https://notgoogle.com/" }), "direct");
-    assert.equal(source({ referrer: "https://google.evil.example/x" }), "direct");
-  });
-  test("everything else is direct, including an unknown partner or a bad ref", () => {
-    for (const search of ["", "?partner=nobody", "?ref=12", "?utm_medium=email"]) assert.equal(source({ search }), "direct");
-  });
-});
-
-describe("remembering the first touch", () => {
-  const partner = detectTouch({ search: "?partner=lantern-advisors", partner: LANTERN });
-  const direct = detectTouch();
-  const paid = detectTouch({ search: "?utm_medium=cpc" });
-
-  test("before consent it stays in memory", () => {
-    const storage = fakeStorage();
-    const store = createSourceStore(storage);
-    store.arrive(partner);
-    assert.equal(store.first().lead_source, "counsellor");
-    assert.equal(storage.map.size, 0);
-  });
-  test("after consent it survives new pages; the first never changes and the latest follows", () => {
-    const storage = fakeStorage();
-    const store = createSourceStore(storage);
-    store.arrive(partner);
-    store.save();
-    const later = createSourceStore(storage);
-    later.arrive(direct);
-    assert.equal(later.latest().lead_source, "counsellor", "a plain direct visit says nothing new");
-    later.arrive(paid);
-    assert.equal(later.first().lead_source, "counsellor");
-    assert.equal(later.latest().lead_source, "paid");
-  });
-  test("declining removes it", () => {
-    const storage = fakeStorage();
-    const store = createSourceStore(storage);
-    store.arrive(partner);
-    store.save();
-    store.clearSaved();
-    assert.equal(storage.getItem(SOURCE_KEY), null);
-  });
-  test("links carry only the source parameters", () => {
-    assert.equal(carryParams("https://x.test/city.html?city=leeds", "?partner=a&ref=%2B919812345678&other=1"),
-      "https://x.test/city.html?city=leeds&partner=a&ref=%2B919812345678");
-  });
-  test("the partner's name is for display and is not sent", () => {
-    assert.deepEqual(Object.keys(touchPayload(partner)), ["lead_source", "partner_id", "referrer_phone", "utm"]);
-    assert.deepEqual(touchPayload(null), {});
-  });
-});
 
 describe("one request_id per action", () => {
   const original = globalThis.fetch;
@@ -131,6 +51,12 @@ describe("one request_id per action", () => {
     webhook = () => json({ ok: true, read: false, fields: {} });
     assert.notEqual((await sendMessage(message)).readBy, "GEMINI");
   });
+  test("a request prefix reaches both n8n and the fallback", async () => {
+    webhook = () => json({ ok: false });
+    await sendMessage({ ...message, requestPrefix: "web-enquiry-" });
+    assert.match(calls[0].body.request_id, /^web-enquiry-[0-9a-f-]{36}$/);
+    assert.equal(calls[1].body.payload.request_id, calls[0].body.request_id);
+  });
   test("two actions get two ids", async () => {
     await sendWebEvent({ phone: "+919812345678", type: "listing_view" });
     await sendWebEvent({ phone: "+919812345678", type: "listing_view" });
@@ -156,6 +82,12 @@ describe("board: source", () => {
     assert.equal(sourceLabel(old), "Source unknown");
     assert.deepEqual(originRows(old).map(r => r.value), ["Unknown", "+919800000001"]);
     assert.equal(scoreLead(old, [], new Date()).bucket, "Low");
+  });
+  test("sources are listed in the console's order, with direct shown as Website", () => {
+    assert.deepEqual(Object.values(SOURCE_NAMES),
+      ["Counsellor", "Platform", "Referral", "Ambassador", "Website", "Google search", "Paid ad", "Unknown"]);
+    assert.equal(sourceLabel({ ...old, lead_source: "direct" }), "Website");
+    assert.equal(sourceLabel({ ...old, lead_source: "search" }), "Google search");
   });
   test("label and drawer rows show the partner by name", () => {
     const lead = { ...old, lead_source: "counsellor", latest_source: "paid", partner_id: LANTERN.id, needs_review: true };

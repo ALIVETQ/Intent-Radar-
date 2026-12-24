@@ -210,11 +210,17 @@
             <label class="label" for="c-source">Came from</label>
             <select id="c-source" class="field"></select>
           </div>
-          <div>
+          <div id="c-partner-box" hidden>
             <label class="label" for="c-partner">Partner</label>
             <select id="c-partner" class="field"></select>
           </div>
+          <div id="c-referrer-box" hidden>
+            <label class="label" for="c-referrer">Referred by (phone)</label>
+            <input id="c-referrer" class="field" type="tel" autocomplete="off" placeholder="+919812345678" aria-describedby="c-referrer-error">
+            <p id="c-referrer-error" class="field-error" hidden></p>
+          </div>
         </div>
+        <p id="c-origin-note" class="origin-note" aria-live="polite" hidden></p>
       </div>
 
       <div class="console-col console-readout" aria-live="polite">

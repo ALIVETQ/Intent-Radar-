@@ -1,15 +1,29 @@
 // Where a lead came from. The allowed values match the check constraints in supabase/part1.sql.
 // This is separate from events.source, which is the medium (web, whatsapp, call, crm).
 
+// Listed in the order the pickers show them.
 export const SOURCE_NAMES = {
-  search: "Search",
-  paid: "Paid ad",
   counsellor: "Counsellor",
   platform: "Platform",
   referral: "Referral",
   ambassador: "Ambassador",
-  direct: "Direct",
+  direct: "Website",
+  search: "Google search",
+  paid: "Paid ad",
   unknown: "Unknown",
+};
+
+// The sources that come through a partner. The names match partners.type.
+export const PARTNER_SOURCES = ["counsellor", "platform", "ambassador"];
+
+const REASONS = {
+  counsellor: "Sent by a counsellor",
+  platform: "Sent by a platform",
+  referral: "Referred by someone they know",
+  ambassador: "Sent by an ambassador",
+  direct: "Came from the website",
+  search: "Came from Google search",
+  paid: "Came from a paid ad",
 };
 
 // Leads created before Part 1, or read before its SQL has run, count as unknown.
@@ -22,6 +36,13 @@ export function sourceName(source) {
 }
 
 const partnerName = (id, partners) => partners.find(p => p.id === id)?.name || id;
+
+// The line in "Why this score", for example "Sent by Lantern Study Advisors".
+export function sourceReason(lead, partners = []) {
+  const source = sourceOf(lead);
+  const partner = PARTNER_SOURCES.includes(source) && partners.find(p => p.id === lead.partner_id);
+  return partner ? `Sent by ${partner.name}` : REASONS[source];
+}
 
 // The small label under a lead's name, for example "Counsellor · Lantern Study Advisors".
 export function sourceLabel(lead, partners = []) {

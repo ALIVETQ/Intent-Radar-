@@ -1,5 +1,5 @@
 import { COUNTRIES, CITIES, UNIVERSITIES, PROPERTIES, propertiesIn, propertyById, fromPrice, fromOldPrice } from "./data.js";
-import { $, mountChrome, propertyCard, wireSaveButtons, openEnquiry, goTo } from "./ui.js";
+import { $, mountChrome, propertyCard, wireSaveButtons, openEnquiry } from "./ui.js";
 import { citySkyline, heroLayer, icon, loadPhotos } from "./art.js";
 import { setupMotion, revealOnScroll } from "./motion.js";
 
@@ -121,6 +121,6 @@ $("#search").addEventListener("submit", event => {
   const message = $("#search-message");
   if (!query) { message.textContent = "Type a city or university, for example Leeds or UCL."; return; }
   const match = options.find(o => o.label.toLowerCase() === query) || options.find(o => o.label.toLowerCase().includes(query));
-  if (match) goTo(match.url);
+  if (match) location.href = match.url;
   else message.textContent = `No match for "${$("#search-input").value.trim()}". Try London, Birmingham, Manchester or Leeds.`;
 });

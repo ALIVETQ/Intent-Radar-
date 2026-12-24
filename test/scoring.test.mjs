@@ -577,3 +577,55 @@ describe("board order", () => {
     assert.deepEqual(orders, ["Dev,Bela,Cara,Asha", "Dev,Bela,Cara,Asha", "Dev,Bela,Cara,Asha"]);
   });
 });
+
+describe("source points", () => {
+  const LANTERN = { id: "lantern-advisors", name: "Lantern Study Advisors", type: "counsellor" };
+  const from = (lead_source, events, extra = {}) => scoreLead(lead("new", { lead_source, ...extra }), events, NOW, [LANTERN]);
+  const line = r => r.breakdown.find(l => l.kind === "source");
+  const room = msg({ asked_housing: true });
+
+  test("a new lead that asked about a room", () => {
+    const expected = {
+      counsellor: [49, "Medium"], platform: [44, "Medium"], referral: [34, "Potential"], ambassador: [24, "Potential"],
+      direct: [19, "Potential"], search: [19, "Potential"], paid: [14, "Low"], unknown: [9, "Low"],
+    };
+    for (const [source, result] of Object.entries(expected)) {
+      const r = from(source, [room]);
+      assert.deepEqual([r.score, r.bucket], result, source);
+    }
+  });
+  test("a counsellor lead with move-in in 3 weeks, university, city and budget is High", () => {
+    const r = from("counsellor", [msg({ asked_housing: true, move_in_days: 21, university: "UCL", city: "London", budget_gbp: 900 })]);
+    assert.deepEqual([r.score, r.bucket], [70, "High"]);
+  });
+  test("a counsellor lead who booked elsewhere scores 0", () => {
+    const r = from("counsellor", [msg({ asked_housing: true }, 1), msg({ status: "booked_elsewhere" })]);
+    assert.deepEqual([r.score, r.bucket], [0, "Low"]);
+  });
+  test("one line after the multiplier, named by partner, and the lines add up", () => {
+    const r = from("counsellor", [room], { partner_id: LANTERN.id });
+    assert.deepEqual(r.breakdown.map(l => l.kind), ["behaviour", "multiplier", "source"]);
+    assert.deepEqual([line(r).label, line(r).points], ["Sent by Lantern Study Advisors", 40]);
+    assert.equal(r.breakdown.reduce((t, l) => t + l.points, 0), r.score);
+    assert.equal(line(from("direct", [room])).label, "Came from the website");
+    assert.equal(line(from("counsellor", [room])).label, "Sent by a counsellor");
+    assert.equal(line(from("unknown", [room])), undefined);
+  });
+  test("the score stays at 100 at most", () => {
+    const r = scoreLead(lead("visa_granted", { lead_source: "counsellor" }), [web("enquiry_started"), web("enquiry_started"), room], NOW);
+    assert.ok(r.rawTotal > 100);
+    assert.equal(r.score, 100);
+  });
+  test("points fade with the student's last activity, or the created date without any", () => {
+    const points = (events, created) => line(from("counsellor", events, { created_at: at(created) }))?.points ?? 0;
+    assert.deepEqual([14, 15, 30, 31].map(days => points([web("listing_view", days)], 0)), [40, 20, 20, 0]);
+    assert.deepEqual([14, 15, 30, 31].map(days => points([], days)), [40, 20, 20, 0]);
+    assert.equal(points([web("listing_view", 40), touch(0)], 0), 0, "a stage change by staff is not student activity");
+  });
+  test("a Medium lead from a counsellor or platform gets a call today", () => {
+    assert.equal(from("counsellor", [room]).nextAction.title, "Call today");
+    assert.equal(from("platform", [room]).nextAction.title, "Call today");
+    const website = from("direct", [room, web("enquiry_started"), web("room_saved"), web("room_saved")]);
+    assert.deepEqual([website.bucket, website.nextAction.title], ["Medium", "Send shortlist within 48 hours"]);
+  });
+});

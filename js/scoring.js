@@ -1,3 +1,5 @@
+import { sourceOf, sourceReason } from "./sources.js";
+
 export const RULES = {
   recency: [
     { maxDays: 14, weight: 1.0 },
@@ -34,6 +36,9 @@ export const RULES = {
     deposit_paid: { points: 30, multiplier: 1.0 },
     visa_granted: { points: 35, multiplier: 1.2 },
   },
+  // By the lead's first source, faded by the student's last activity. The stage multiplier does not apply.
+  sources: { counsellor: 40, platform: 35, referral: 25, ambassador: 15, direct: 10, search: 10, paid: 5, unknown: 0 },
+  callTodaySources: ["counsellor", "platform"],
   goneQuietDays: 21,
   goneQuietPenalty: -10,
   overrideWindowDays: 30,
@@ -118,6 +123,13 @@ function nextBestAction(lead, bucket, flags) {
       suggestedMessage: `${opener} I have rooms near ${university} available ${intake}. Can I call you in the next hour?`,
     };
   }
+  if (bucket === "Medium" && RULES.callTodaySources.includes(sourceOf(lead))) {
+    return {
+      title: "Call today",
+      detail: "A partner sent them and they are interested. Call while the introduction is fresh.",
+      suggestedMessage: `Hi ${first}, I can help you find a room near ${university}. Are you free for a quick call today?`,
+    };
+  }
   if (bucket === "Medium") {
     return {
       title: "Send shortlist within 48 hours",
@@ -188,7 +200,8 @@ export function compareLeads(a, b) {
     || String(a.lead.phone).localeCompare(String(b.lead.phone));
 }
 
-export function scoreLead(lead, events, now = new Date()) {
+// partners is only used to name the partner in the source line.
+export function scoreLead(lead, events, now = new Date(), partners = []) {
   const nowMs = new Date(now).getTime();
   const stage = RULES.stages[lead.crm_stage] ? lead.crm_stage : "new";
   const { points: crmPoints, multiplier } = RULES.stages[stage];
@@ -204,12 +217,15 @@ export function scoreLead(lead, events, now = new Date()) {
   };
 
   let newest = null;
+  let studentNewest = null;
   const webSums = {};
   const webCounts = {};
   const messages = [];
 
   for (const event of events) {
     if (!newest || new Date(event.created_at) > new Date(newest)) newest = event.created_at;
+    // A stage change is a staff action, so it does not keep the source points fresh.
+    if (event.source !== "crm" && (!studentNewest || new Date(event.created_at) > new Date(studentNewest))) studentNewest = event.created_at;
     const weight = recencyWeight(ageInDays(event, nowMs));
     if (event.source === "web" && event.type in RULES.web) {
       webSums[event.type] = (webSums[event.type] || 0) + RULES.web[event.type] * weight;
@@ -275,7 +291,11 @@ export function scoreLead(lead, events, now = new Date()) {
   const urgentMoveIn = Boolean(moveIn) && remaining <= RULES.urgentMoveInDays && ageOf(moveIn) <= RULES.urgentWindowDays
     && messages.some(m => m.fields.asked_housing === true && ageOf(m) <= RULES.urgentWindowDays);
 
-  let total = behaviour * multiplier + crmPoints;
+  const activeAt = studentNewest || lead.created_at;
+  const sourcePoints = RULES.sources[sourceOf(lead)] * recencyWeight(ageInDays({ created_at: activeAt }, nowMs));
+  if (sourcePoints) add(sourceReason(lead, partners), "source", sourcePoints);
+
+  let total = behaviour * multiplier + sourcePoints + crmPoints;
   if (crmPoints) add(STAGE_LABELS[stage], "crm", crmPoints);
 
   const goneQuiet = newest !== null && ageInDays({ created_at: newest }, nowMs) >= RULES.goneQuietDays;
@@ -318,7 +338,7 @@ export function scoreLead(lead, events, now = new Date()) {
 
   // Every line here sums to rawTotal, so the drawer can show the arithmetic behind the score.
   const breakdown = lines
-    .filter(l => l.source !== "crm" && l.source !== "timing")
+    .filter(l => !["crm", "timing", "source"].includes(l.source))
     .map(l => ({ ...l, kind: "behaviour" }))
     .sort(bySize);
   if (ignoredStop) {
@@ -327,6 +347,9 @@ export function scoreLead(lead, events, now = new Date()) {
   if (multiplier !== 1 && behaviour !== 0) {
     breakdown.push({ key: "multiplier", label: `Stage multiplier ×${multiplier}`, points: round1(behaviour * (multiplier - 1)), source: "crm", kind: "multiplier" });
   }
+  // A fixed key, so the line stays in place when the partner's name loads.
+  const sourceLine = lines.find(l => l.source === "source");
+  if (sourceLine) breakdown.push({ ...sourceLine, key: "source", kind: "source" });
   for (const l of lines) {
     if (l.source === "crm") breakdown.push({ ...l, kind: "crm" });
     if (l.source === "timing") breakdown.push({ ...l, kind: "penalty" });

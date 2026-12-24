@@ -1115,6 +1115,7 @@ body.console-open .console-arrow { transform: rotate(180deg); }
 @media (min-width: 1100px) { .console-message:not([hidden]) ~ .console-origin { position: relative; margin-top: -40px; } }
 .console-origin > div { min-width: 0; }
 .console-origin .label { display: block; margin: 0 0 6px; }
+.origin-note { max-width: 440px; margin: 8px 0 0; font-size: var(--fs-small); }
 
 .field {
   display: block;

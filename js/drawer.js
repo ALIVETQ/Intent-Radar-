@@ -54,7 +54,11 @@ function formatField(key, value) {
   return capitalise(String(value));
 }
 
+// The demo site marks its enquiries. They are stored and scored as WhatsApp messages, but shown as web.
+const isWebEnquiry = event => String(event.request_id || "").startsWith("web-enquiry-");
+
 function eventTitle(event) {
+  if (isWebEnquiry(event)) return "Website enquiry";
   if (event.source === "crm") {
     const stage = event.fields && event.fields.stage;
     return `Stage moved to ${STAGE_NAMES[stage] || stage || "a new stage"}`;
@@ -221,11 +225,11 @@ export function createDrawer({ onClose, onStage }) {
   function patchFields(events, now) {
     const latest = latestMessage(events);
     if (!latest) {
-      setText(refs.fieldsSource, "No WhatsApp message or call note yet.");
+      setText(refs.fieldsSource, "No message or call note yet.");
       if (refs.fields.children.length) refs.fields.replaceChildren();
       return;
     }
-    const kind = latest.source === "call" ? "call note" : "WhatsApp message";
+    const kind = isWebEnquiry(latest) ? "website enquiry" : latest.source === "call" ? "call note" : "WhatsApp message";
     setText(refs.fieldsSource, `From the latest ${kind}, ${relativeTime(latest.created_at, now).toLowerCase()}.`);
     const fields = latest.fields || {};
     const rows = FIELD_ORDER
@@ -270,7 +274,7 @@ export function createDrawer({ onClose, onStage }) {
       },
       (li, event) => {
         const [source, body, time] = li.children;
-        setText(source, SOURCE_LABELS[event.source] || event.source);
+        setText(source, isWebEnquiry(event) ? SOURCE_LABELS.web : SOURCE_LABELS[event.source] || event.source);
         const title = eventTitle(event);
         setText(body.children[0], title);
         const text = event.source === "crm" || !event.text || event.text === title ? "" : event.text;

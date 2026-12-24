@@ -346,7 +346,7 @@ describe("intake_touch on a local database", { skip }, () => {
       return { phone, seen_event_id: event_id };
     };
     const inHours = n => new Date(Date.now() + n * 3_600_000).toISOString();
-    const minutesLeft = date => date && Math.round((new Date(date) - Date.now()) / 60_000);
+    const minutesLeft = date => date && Math.round((new Date(date) - Date.now()) / 60_000) + 0; // + 0 turns -0 into 0
     const queue = async phone => {
       const l = await lead(phone);
       return [l.queue_status, minutesLeft(l.queue_due_at), l.queue_no_answers, l.owner];

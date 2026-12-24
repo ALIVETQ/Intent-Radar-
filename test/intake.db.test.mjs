@@ -1,4 +1,4 @@
-// Runs supabase/schema.sql, part1.sql and queue.sql on a throwaway local Postgres. It never contacts Supabase.
+// Runs supabase/schema.sql, part1.sql, queue.sql and queue2.sql on a throwaway local Postgres. It never contacts Supabase.
 // Skipped unless embedded-postgres and pg are installed (see README). INTAKE_DB_MODULES can point to a folder that has them.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -330,6 +330,133 @@ describe("intake_touch on a local database", { skip }, () => {
       assert.deepEqual(codes, ["reason_required", "invalid_time", "invalid_time", "database_error", "invalid_time", "invalid_result", "agent_required"]);
       assert.deepEqual(await lead(phone), before);
       assert.equal(await count("call_results where lead_phone = $1", [phone]), 0);
+    });
+  });
+
+  describe("supabase/queue2.sql", () => {
+    const step = async (phone, action, extra = {}, client = page) => {
+      const seen_result_id = (await lead(phone)).queue_result_id;
+      const payload = { request_id: `s${++requests}`, phone, agent: "Riya", action, seen_result_id, ...extra };
+      return (await client.query("select queue_step($1) as r", [payload])).rows[0].r;
+    };
+    const student = async () => {
+      const phone = newPhone();
+      const { event_id } = await touch({ ...WHATSAPP, phone, owner: "Kabir" });
+      return { phone, seen_event_id: event_id };
+    };
+    const inHours = n => new Date(Date.now() + n * 3_600_000).toISOString();
+    const minutesLeft = date => date && Math.round((new Date(date) - Date.now()) / 60_000);
+    const queue = async phone => {
+      const l = await lead(phone);
+      return [l.queue_status, minutesLeft(l.queue_due_at), l.queue_no_answers, l.owner];
+    };
+
+    test("it runs twice, keeps every row, and the old function still works", async () => {
+      const all = async () => JSON.stringify([
+        (await admin.query("select phone, owner, queue_status, queue_due_at, queue_result_id from leads order by phone")).rows,
+        (await admin.query("select id, lead_phone, result, note, due_at from call_results order by id")).rows]);
+      const old = await all();
+      await admin.query(sqlFile("queue2.sql"));
+      await admin.query(sqlFile("queue2.sql"));
+      assert.equal(await all(), old);
+      const { phone, seen_event_id } = await student();
+      const r = (await page.query("select queue_result($1) as r", [{ request_id: "old-page", phone, agent: "Riya", result: "booked", seen_event_id }])).rows[0].r;
+      assert.equal(r.ok, true);
+      assert.equal((await step(phone, "undo")).code, "nothing_to_undo");
+      assert.equal((await step(phone, "move_back", { target_id: r.result_id })).status, null);
+    });
+
+    test("each result moves the lead, and undo restores exactly what was there", async () => {
+      const moves = [
+        ["connected", { note: "ok", due_at: inHours(24) }, ["connected", 1440, 0]],
+        ["connected", {}, ["connected", null, 0]],
+        ["no_answer", { in_minutes: 120 }, ["no_answer", 120, 1]],
+        ["call_later", { due_at: inHours(3) }, ["call_later", 180, 0]],
+        ["booked", {}, ["booked", null, 0]],
+        ["lost", { reason: "price" }, ["lost", null, 0]],
+      ];
+      for (const [action, extra, expected] of moves) {
+        const { phone, seen_event_id } = await student();
+        // Start from a second state, so undo has something to bring back.
+        await step(phone, "no_answer", { in_minutes: 60, seen_event_id });
+        await step(phone, "call_later", { due_at: inHours(1), seen_event_id });
+        const before = await lead(phone);
+        const r = await step(phone, action, { seen_event_id, ...extra });
+        assert.equal(r.ok, true, r.error);
+        assert.deepEqual(await queue(phone), [...expected, "Kabir"]);
+        const undone = await step(phone, "undo", { seen_result_id: r.result_id });
+        assert.equal(undone.ok, true, undone.error);
+        assert.deepEqual(await lead(phone), { ...before, queue_result_id: String(undone.result_id), queue_prev: null });
+        assert.equal((await step(phone, "undo")).code, "nothing_to_undo");
+        assert.equal(await count("call_results where lead_phone = $1", [phone]), 4, "every step is kept");
+      }
+    });
+
+    test("change time and call now keep the tab and the tries", async () => {
+      const { phone, seen_event_id } = await student();
+      await step(phone, "no_answer", { in_minutes: 120, seen_event_id });
+      const twice = await step(phone, "no_answer", { in_minutes: 120, seen_event_id });
+      assert.equal(twice.no_answers, 2);
+      const changed = await step(phone, "change_time", { due_at: inHours(5) });
+      assert.deepEqual(await queue(phone), ["no_answer", 300, 2, "Kabir"]);
+      await step(phone, "undo", { seen_result_id: changed.result_id });
+      assert.deepEqual(await queue(phone), ["no_answer", 120, 2, "Kabir"]);
+      await step(phone, "call_now");
+      assert.deepEqual(await queue(phone), ["no_answer", 0, 2, "Kabir"]);
+      assert.equal((await step(phone, "no_answer", { in_minutes: 120, seen_event_id })).no_answers, 3);
+    });
+
+    test("move back clears the result from every tab, and can be undone", async () => {
+      for (const [action, extra] of [["connected", {}], ["no_answer", { in_minutes: 120 }], ["call_later", { due_at: inHours(2) }], ["booked", {}], ["lost", { reason: "visa" }]]) {
+        const { phone, seen_event_id } = await student();
+        const saved = await step(phone, action, { seen_event_id, ...extra });
+        const before = await queue(phone);
+        const back = await step(phone, "move_back", { target_id: saved.result_id });
+        assert.deepEqual(await queue(phone), [null, null, 0, "Kabir"]);
+        const row = (await page.query("select result, step, target_id from call_results where id = $1", [back.result_id])).rows[0];
+        assert.deepEqual(row, { result: action, step: "move_back", target_id: String(saved.result_id) });
+        await step(phone, "undo", { seen_result_id: back.result_id });
+        assert.deepEqual(await queue(phone), before);
+      }
+    });
+
+    test("take over changes the owner, and undo gives the lead back", async () => {
+      const { phone } = await student();
+      const r = await step(phone, "take_over");
+      assert.deepEqual(await queue(phone), [null, null, 0, "Riya"]);
+      await step(phone, "undo", { seen_result_id: r.result_id });
+      assert.deepEqual(await queue(phone), [null, null, 0, "Kabir"]);
+    });
+
+    test("undo is refused once someone else has saved, and two agents cannot overwrite each other", async () => {
+      const { phone, seen_event_id } = await student();
+      const mine = await step(phone, "booked", { seen_event_id });
+      await step(phone, "lost", { reason: "other", agent: "Kabir", seen_event_id });
+      assert.equal((await step(phone, "undo", { seen_result_id: mine.result_id })).code, "changed");
+      const other = (await student()).phone;
+      const both = await Promise.all([step(other, "booked", { seen_result_id: null }), step(other, "connected", { seen_result_id: null }, n8n)]);
+      assert.deepEqual(both.map(r => r.code ?? "saved").sort(), ["changed", "saved"]);
+    });
+
+    test("a refused step changes nothing, and a retry saves once", async () => {
+      const { phone } = await student();
+      const before = await lead(phone);
+      const refused = [
+        ["lost", {}], ["call_later", {}], ["call_later", { due_at: inHours(-1) }], ["connected", { due_at: inHours(-1) }], ["no_answer", {}],
+        ["change_time", { due_at: inHours(1) }], ["call_now", {}], ["move_back", {}], ["undo", {}], ["other", {}], ["booked", { agent: "" }], ["call_later", { due_at: "soon" }],
+      ];
+      const codes = [];
+      for (const [action, extra] of refused) codes.push((await step(phone, action, extra)).code);
+      assert.deepEqual(codes, ["reason_required", "invalid_time", "invalid_time", "invalid_time", "invalid_time", "wrong_tab", "wrong_tab", "wrong_tab",
+        "nothing_to_undo", "invalid_action", "agent_required", "database_error"]);
+      assert.deepEqual(await lead(phone), before);
+      const same = { request_id: "same-step", seen_result_id: null };
+      assert.deepEqual([(await step(phone, "booked", same)).duplicate, (await step(phone, "booked", same)).duplicate], [false, true]);
+      assert.equal(await count("call_results where lead_phone = $1", [phone]), 1);
+      const late = await step(phone, "call_later", { due_at: inHours(1) });
+      assert.equal(late.ok, true);
+      assert.equal((await step(phone, "change_time", { due_at: inHours(-1) })).code, "invalid_time");
+      assert.equal((await queue(phone))[1], 60);
     });
   });
 });

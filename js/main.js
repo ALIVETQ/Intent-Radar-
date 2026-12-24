@@ -1,4 +1,4 @@
-import { getLeads, getEvents, getPartners, getIdentities, getCallResults, intakeTouch, saveQueueResult } from "./db.js";
+import { getLeads, getEvents, getPartners, getIdentities, getCallResults, intakeTouch, saveQueueResult, saveQueueStep } from "./db.js";
 import { leadEvents, countAnonymousVisitors } from "./visitors.js";
 import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
@@ -8,7 +8,7 @@ import { createPanel } from "./panel.js";
 import { SOURCE_NAMES, sourceOf } from "./sources.js";
 import { createRadar } from "./radar.js";
 import { createQueueView } from "./queue-view.js";
-import { resultEvents, withOutcome } from "./queue.js";
+import { TABS, resultEvents, withOutcome } from "./queue.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
@@ -73,12 +73,14 @@ const pendingStages = new Map();
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
 const radar = createRadar(document.getElementById("radar-stage"), { onOpen: (key, from) => openLead(key, from) });
-const queueView = createQueueView({ onOpen: openLead, onResult: handleResult });
+const queueView = createQueueView({ onOpen: openLead, onStep: handleStep, onTab: setQueueTab });
 const queueSection = document.getElementById("queue");
 const VIEWS = ["board", "radar", "queue"];
 let view = "board";
 let callResults = null;
 let resultsError = "";
+// The column arrives with supabase/queue2.sql. Without it the result buttons still work, but not Undo.
+const canStep = () => rawLeads.some(lead => "queue_prev" in lead);
 
 function rebuild(now) {
   eventsByPhone = new Map();
@@ -149,7 +151,7 @@ function render(now = new Date()) {
   board.render(inSource, filter, now, partners);
   radar.render(inSource, filter);
   panel.syncLeads(items.map(i => i.lead));
-  queueView.update({ items, eventsByPhone, partners, results: callResults, error: resultsError }, now);
+  queueView.update({ items, eventsByPhone, partners, results: callResults, error: resultsError, canStep: canStep() }, now);
   show(skeletonEl, false);
 
   const shown = filter === "All" ? inSource.length : counts[filter];
@@ -180,12 +182,13 @@ function findItem(key) {
   return items && items.find(i => i.lead.phone === key);
 }
 
-// The hash holds the view and the open lead, e.g. #view=radar&lead=+919800000001. "+" is kept literally.
+// The hash holds the view and the open lead, e.g. #view=queue&tab=lost&lead=+919800000001. "+" is kept literally.
 function readHash() {
-  const state = { view: "board", lead: null };
+  const state = { view: "board", tab: null, lead: null };
   for (const part of location.hash.replace(/^#/, "").split("&")) {
     const [name, value] = part.split("=");
     if (name === "view" && VIEWS.includes(value)) state.view = value;
+    if (name === "tab" && Object.hasOwn(TABS, value)) state.tab = value;
     if (name === "lead" && value) state.lead = decodeURIComponent(value);
   }
   return state;
@@ -195,6 +198,7 @@ function writeHash(next) {
   const state = { ...readHash(), ...next };
   const parts = [];
   if (state.view !== "board") parts.push(`view=${state.view}`);
+  if (state.view === "queue") parts.push(`tab=${state.tab || queueView.tab}`);
   if (state.lead) parts.push(`lead=${state.lead}`);
   const hash = parts.length ? `#${parts.join("&")}` : "";
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
@@ -212,8 +216,16 @@ function setView(next) {
   show(radarSection, view === "radar");
   show(queueSection, view === "queue");
   if (view === "radar") radar.show(); else radar.hideTip();
-  if (view === "queue") load();
+  if (view === "queue") {
+    queueView.tick();
+    load();
+  }
   writeHash({ view });
+}
+
+function setQueueTab(tab) {
+  queueView.setTab(tab);
+  writeHash({ tab });
 }
 
 function rowFor(key) {
@@ -416,13 +428,13 @@ async function writeSignal(key, what, write) {
   return result;
 }
 
-async function handleResult({ lead, messageId }, payload) {
+async function handleStep(lead, { action, in_minutes, ...rest }) {
   latestLoad += 1;
+  const payload = { seen_result_id: lead.queue_result_id, ...rest, request_id: crypto.randomUUID(), phone: lead.phone };
   try {
-    return await saveQueueResult({
-      ...payload, request_id: crypto.randomUUID(), phone: lead.phone,
-      seen_event_id: messageId, seen_result_id: lead.queue_result_id,
-    });
+    return await (canStep()
+      ? saveQueueStep({ ...payload, action, in_minutes })
+      : saveQueueResult({ ...payload, result: action, retry_minutes: in_minutes }));
   } finally {
     await load();
   }
@@ -466,6 +478,7 @@ viewButtons.forEach(button => button.addEventListener("click", () => setView(but
 
 window.addEventListener("hashchange", () => {
   const state = readHash();
+  if (state.tab) queueView.setTab(state.tab);
   if (state.view !== view) setView(state.view);
   const key = state.lead;
   if (key && key !== drawer.key) openLead(key);
@@ -478,9 +491,10 @@ document.addEventListener("visibilitychange", () => {
 
 renderSkeleton(skeletonEl);
 show(skeletonEl, true);
+if (readHash().tab) queueView.setTab(readHash().tab);
 setView(readHash().view);
 setInterval(() => {
   renderLive();
-  if (view === "queue") queueView.tick();
+  queueView.tick();
 }, LIVE_TICK_MS);
 if (view !== "queue") load();

@@ -139,7 +139,6 @@
           <label class="label" for="queue-agent">Agent</label>
           <select id="queue-agent" class="field"></select>
         </p>
-        <p id="queue-status" class="queue-status" role="status"></p>
         <div id="queue-main" hidden>
           <dl class="queue-stats" aria-label="Team results">
             <div><dt class="label">Average time to first call</dt><dd id="q-first-call" class="num"></dd></div>
@@ -147,7 +146,12 @@
             <div><dt class="label">Booked</dt><dd id="q-booked" class="num"></dd></div>
             <div><dt class="label">Bookings by source</dt><dd id="q-by-source" class="queue-by-source"></dd></div>
           </dl>
-          <ol id="queue-rows" class="queue-rows"></ol>
+          <p id="queue-upgrade" class="note" hidden>Follow-ups, Undo, Change time and Move back need one more setup step: run supabase/queue2.sql in the Supabase SQL Editor.</p>
+          <div id="queue-tabs" class="queue-tabs" role="tablist" aria-label="Queue tabs"></div>
+          <p class="queue-status"><span id="queue-status" role="status"></span> <button id="queue-undo" class="button-quiet" type="button" hidden>Undo</button></p>
+          <div id="queue-panel" role="tabpanel">
+            <ol id="queue-rows" class="queue-rows"></ol>
+          </div>
         </div>
         <p id="queue-state" class="queue-empty">Loading the queue…</p>
       </section>

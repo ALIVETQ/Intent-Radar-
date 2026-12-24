@@ -58,6 +58,11 @@ export function saveQueueResult(payload) {
   return call("queue_result", payload);
 }
 
+// Saves a result or a correction, with follow-ups and Undo (supabase/queue2.sql).
+export function saveQueueStep(payload) {
+  return call("queue_step", payload);
+}
+
 // Newest first. Null until supabase/queue.sql has been run.
 export async function getCallResults() {
   try {

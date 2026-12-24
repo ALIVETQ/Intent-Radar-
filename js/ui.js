@@ -359,6 +359,17 @@ export function showToast(stack, { name, bucket, before, after, onOpen }) {
   setTimeout(() => toast.remove(), TOAST_MS);
 }
 
+const REMINDER_MS = 12_000;
+
+export function showReminder(stack, text, onOpen) {
+  const toast = el("button", "toast");
+  toast.type = "button";
+  toast.append(el("span", "toast-name", text), el("span", "toast-score", "Open their details"));
+  toast.addEventListener("click", () => { toast.remove(); onOpen(); });
+  stack.prepend(toast);
+  setTimeout(() => toast.remove(), REMINDER_MS);
+}
+
 export function renderPipeline(bar, counts) {
   const total = BUCKETS.reduce((sum, b) => sum + counts[b], 0);
   const present = BUCKETS.filter(b => counts[b] > 0);

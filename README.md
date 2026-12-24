@@ -60,13 +60,17 @@ The n8n workflow is [n8n/intent-radar-intake.json](n8n/intent-radar-intake.json)
 
 ## My queue
 
-The third view, "My queue", lists the leads one agent (Riya or Kabir) has to act on now. It needs `supabase/queue.sql`, run once in the Supabase SQL Editor after `part1.sql`. Until then the board works as before and My queue says it needs setup.
+The third view, "My queue", shows one agent's leads (Riya or Kabir) in six tabs: To call, Connected, No answer, Call later, Booked and Lost. Run `supabase/queue.sql` and then `supabase/queue2.sql` once in the Supabase SQL Editor, after `part1.sql`. With only the first one, the tabs and result buttons work, but follow-ups, Undo, Change time and Move back stay hidden. With neither, My queue says it needs setup. The board works either way.
 
-- **Who is in it.** The agent's High and Medium leads, new enquiries, and call-backs that are due. Overdue leads also show to the other agent with "Take over".
+- **Who is in it.** To call has the agent's High and Medium leads and new enquiries. Once a lead has a result it is always in exactly one tab. Overdue leads also show in the other agent's To call with "Take over". Leads that need no action and have no result stay on the board only.
 - **New enquiry.** A student who asked about housing in the last 48 hours and has not stopped is at least Potential, with the same score. The next action is "Reply today and ask for their move-in date", unless the lead already gets a call: High, or Medium from a counsellor or platform.
-- **Timer.** A High lead is due a call 15 minutes after the student's latest message, then it is "Overdue". After 24 hours it shows "Waiting N days". A call-back gets the same 15 minutes from its planned time. Call notes do not restart the timer.
-- **Results.** Connected, No answer (back in 2 hours; after 3 in a row it suggests a WhatsApp message), Call later, Booked and Lost. A new message brings the lead back, except after Booked. Each result is saved with its lead update by one function, `queue_result`, and shows in the lead's timeline. Results are kept in `call_results`, apart from the events, so they never change the score.
-- **On the board and in the drawer.** A Booked lead has a "Booked" tag and the next action "Booked, no call needed"; a Lost lead has a "Lost" tag. Both go away when the student writes again, but a Booked lead still stays out of My queue.
+- **First-call timer.** A High lead is due a call 15 minutes after the student's latest message, then it is "Overdue". After 24 hours it shows "Waiting N days". Call notes do not restart it.
+- **Results.** Connected (with a follow-up), No answer (back in 2 hours; after 3 in a row it suggests a WhatsApp message), Call later, Booked and Lost.
+- **Timers.** They are always worked out from the time saved on the lead, so they survive a refresh or a closed page. At zero the lead moves to To call by itself, tagged "Follow-up", "Try again" or "Call back", and the open page says "Time to call". It then has the same 15 minutes before it is overdue. No job runs in the database.
+- **New messages.** A message from the student moves the lead to To call from any tab except Booked, where it gets a "New message" tag.
+- **Mistakes.** Undo shows for 10 seconds after a save and restores the lead exactly. "Move back to To call" does it later. Both add a step to the timeline and delete nothing; the cancelled result stops counting in the team results.
+- **Saving.** One function, `queue_step`, saves each step with its lead update. Results are kept in `call_results`, apart from the events, so they never change the score.
+- **On the board and in the drawer.** A Booked lead has a "Booked" tag and the next action "Booked, no call needed"; a Lost lead has a "Lost" tag. Both go away when the student writes again.
 - **Team results.** Average time from the student's message to the first Connected, No answer or Booked, plus overdue and booked counts for both agents.
 
 All these time limits are in `js/times.js`. `call_results` has the same open row-level security as the other tables: **fake data only**.
@@ -124,8 +128,8 @@ node --test
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
 - `test/intake.test.mjs` covers source names, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
-- `test/queue.test.mjs` covers the queue: the timer, each result button, the order and the team results.
-- `test/intake.db.test.mjs` runs `supabase/part1.sql` and `supabase/queue.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
+- `test/queue.test.mjs` covers the queue: every move between tabs, the timers, the order and the team results.
+- `test/intake.db.test.mjs` runs `supabase/part1.sql`, `queue.sql` and `queue2.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
 
 ```
 npm install --no-save --no-package-lock embedded-postgres@17.12.0-beta.19 pg

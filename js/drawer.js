@@ -101,7 +101,7 @@ export function createDrawer({ onClose, onStage }) {
     breakdown: $("d-breakdown"), total: $("d-total"), totalNote: $("d-total-note"),
     fieldsSource: $("d-fields-source"), fields: $("d-fields"),
     timeline: $("d-timeline"),
-    origin: $("d-origin"), review: $("d-review"), reviewReason: $("d-review-reason"),
+    origin: $("d-origin"), outcome: $("d-outcome"), review: $("d-review"), reviewReason: $("d-review-reason"),
   };
   const { wrap: tickWrap, ticks } = createTicks();
   $("d-ticks").append(tickWrap);
@@ -169,6 +169,8 @@ export function createDrawer({ onClose, onStage }) {
       if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
     });
 
+    setText(refs.outcome, result.outcome || "");
+    refs.outcome.hidden = !result.outcome;
     refs.review.hidden = !lead.needs_review;
     setText(refs.reviewReason, lead.review_reason || "No reason was recorded.");
     patchList(refs.origin, originRows(lead, partners, identities));

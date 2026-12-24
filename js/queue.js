@@ -38,6 +38,26 @@ export function newestMessageId(events) {
   return ids.length ? Math.max(...ids) : null;
 }
 
+// The last result saved for a lead, or null once the student has written again.
+function currentStatus(lead, messageId) {
+  const wroteSince = messageId !== null && (lead.queue_seen_event_id == null || messageId > Number(lead.queue_seen_event_id));
+  return wroteSince ? null : lead.queue_status || null;
+}
+
+const OUTCOMES = { booked: "Booked", lost: "Lost" };
+
+// Adds the "Booked" or "Lost" tag for the board and drawer. The score and bucket stay as they are.
+export function withOutcome(lead, result, events) {
+  const outcome = OUTCOMES[currentStatus(lead, newestMessageId(events))];
+  if (!outcome) return result;
+  if (outcome === "Lost") return { ...result, outcome };
+  return {
+    ...result,
+    outcome,
+    nextAction: { title: "Booked, no call needed", detail: "They booked a room with you.", suggestedMessage: null },
+  };
+}
+
 function timerFrom(startMs, nowMs, timed) {
   const elapsed = nowMs - startMs;
   if (elapsed > WAITING_MS) return { kind: "waiting", days: Math.floor(elapsed / DAY_MS) };
@@ -78,8 +98,7 @@ export function queueEntry({ lead, result }, events, now = new Date()) {
   if (lead.queue_status === "booked" || result.flags.includes("stopped / booked elsewhere")) return null;
 
   const messageId = newestMessageId(events);
-  const wroteSince = messageId !== null && (lead.queue_seen_event_id == null || messageId > Number(lead.queue_seen_event_id));
-  const status = wroteSince ? null : lead.queue_status || null;
+  const status = currentStatus(lead, messageId);
   if (status === "connected" || status === "lost") return null;
 
   let timer;

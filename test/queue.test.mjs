@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { scoreLead } from "../js/scoring.js";
 import { TIMES } from "../js/times.js";
-import { buildQueue, durationText, mainReason, newestMessageId, queueEntry, queueStats, resultEvents, timerText } from "../js/queue.js";
+import { buildQueue, durationText, mainReason, newestMessageId, queueEntry, queueStats, resultEvents, timerText, withOutcome } from "../js/queue.js";
 
 const NOW = new Date("2026-12-06T12:00:00Z");
 const MINUTE = 60_000;
@@ -126,6 +126,19 @@ describe("result buttons", () => {
     for (const status of ["connected", "no_answer", "call_later", "booked", "lost"]) {
       assert.deepEqual(scoreLead(after(status, [first]), [first], NOW), plain);
     }
+  });
+  test("Booked and Lost are tagged until the student writes again, with the same score and bucket", () => {
+    const shown = (status, events) => {
+      const lead = after(status, [first]);
+      const plain = scoreLead(lead, events, NOW);
+      const tagged = withOutcome(lead, plain, events);
+      assert.deepEqual([tagged.score, tagged.bucket, tagged.breakdown], [plain.score, plain.bucket, plain.breakdown]);
+      return [tagged.outcome, tagged.nextAction.title];
+    };
+    assert.deepEqual(shown("booked", [first]), ["Booked", "Booked, no call needed"]);
+    assert.deepEqual(shown("lost", [first]), ["Lost", "Call within 15 minutes"]);
+    for (const status of ["booked", "lost"]) assert.deepEqual(shown(status, [first, again]), [undefined, "Call within 15 minutes"]);
+    for (const status of ["connected", "no_answer", "call_later", null]) assert.equal(shown(status, [first])[0], undefined);
   });
   test("every result has a timeline entry", () => {
     const row = (result, extra) => ({ id: ++ids, lead_phone: "+1", agent: "Riya", result, created_at: ago(0), ...extra });

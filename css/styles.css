@@ -487,7 +487,8 @@ button { font: inherit; color: inherit; }
   color: var(--muted);
 }
 
-.review-tag {
+.review-tag,
+.outcome-tag {
   display: block;
   width: max-content;
   margin-top: 6px;
@@ -497,7 +498,8 @@ button { font: inherit; color: inherit; }
   font: 600 var(--fs-label)/1.5 var(--font-sans);
   color: var(--negative);
 }
-.review-tag[hidden], .d-review[hidden] { display: none; }
+.outcome-tag { border-color: currentColor; color: var(--ink); }
+.review-tag[hidden], .outcome-tag[hidden], .d-review[hidden] { display: none; }
 
 .d-review { margin: 12px 0 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
 .d-review .review-tag { display: inline-block; margin: 0 6px 0 0; }

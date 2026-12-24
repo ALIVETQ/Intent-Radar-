@@ -143,9 +143,11 @@ function createRow(key) {
   const sub = el("span", "sub");
   const review = el("span", "review-tag", "Needs review");
   review.hidden = true;
+  const outcome = el("span", "outcome-tag");
+  outcome.hidden = true;
   const flags = el("span", "flags");
   const leadCell = el("div", "cell-lead");
-  leadCell.append(name, source, sub, review, flags);
+  leadCell.append(name, source, sub, outcome, review, flags);
 
   const bucket = el("span", "bucket-label");
   const score = el("span", "score num");
@@ -173,7 +175,7 @@ function createRow(key) {
   row.append(leadCell, intentCell, whyCell, stage, activity, owner, actionCell);
   return {
     row,
-    refs: { name, source, sub, review, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
+    refs: { name, source, sub, outcome, review, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
     sig: {},
     lit: 0,
   };
@@ -191,6 +193,8 @@ function updateRow(entry, { lead, result }, now, animate, partners) {
 
   setText(refs.name, lead.name || lead.phone);
   setText(refs.source, sourceLabel(lead, partners));
+  setText(refs.outcome, result.outcome || "");
+  refs.outcome.hidden = !result.outcome;
   refs.review.hidden = !lead.needs_review;
   refs.review.title = lead.review_reason || "";
   const sub = subLine(lead);
@@ -226,7 +230,7 @@ function updateRow(entry, { lead, result }, now, animate, partners) {
   setText(refs.actionTitle, result.nextAction.title);
   if (refs.actionTitle.title !== result.nextAction.title) refs.actionTitle.title = result.nextAction.title;
 
-  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}${lead.needs_review ? ", needs review" : ""}. Open details`;
+  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}${result.outcome ? `, ${result.outcome}` : ""}${lead.needs_review ? ", needs review" : ""}. Open details`;
   if (row.getAttribute("aria-label") !== label) row.setAttribute("aria-label", label);
 }
 

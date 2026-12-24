@@ -66,6 +66,7 @@ The third view, "My queue", lists the leads one agent (Riya or Kabir) has to act
 - **New enquiry.** A student who asked about housing in the last 48 hours and has not stopped is at least Potential, with the same score. The next action is "Reply today and ask for their move-in date", unless the lead already gets a call: High, or Medium from a counsellor or platform.
 - **Timer.** A High lead is due a call 15 minutes after the student's latest message, then it is "Overdue". After 24 hours it shows "Waiting N days". A call-back gets the same 15 minutes from its planned time. Call notes do not restart the timer.
 - **Results.** Connected, No answer (back in 2 hours; after 3 in a row it suggests a WhatsApp message), Call later, Booked and Lost. A new message brings the lead back, except after Booked. Each result is saved with its lead update by one function, `queue_result`, and shows in the lead's timeline. Results are kept in `call_results`, apart from the events, so they never change the score.
+- **On the board and in the drawer.** A Booked lead has a "Booked" tag and the next action "Booked, no call needed"; a Lost lead has a "Lost" tag. Both go away when the student writes again, but a Booked lead still stays out of My queue.
 - **Team results.** Average time from the student's message to the first Connected, No answer or Booked, plus overdue and booked counts for both agents.
 
 All these time limits are in `js/times.js`. `call_results` has the same open row-level security as the other tables: **fake data only**.

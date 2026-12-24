@@ -8,7 +8,7 @@ import { createPanel } from "./panel.js";
 import { SOURCE_NAMES, sourceOf } from "./sources.js";
 import { createRadar } from "./radar.js";
 import { createQueueView } from "./queue-view.js";
-import { resultEvents } from "./queue.js";
+import { resultEvents, withOutcome } from "./queue.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
@@ -94,7 +94,10 @@ function rebuild(now) {
 
 function rank(leads, now) {
   return leads
-    .map(lead => ({ lead, result: scoreLead(lead, eventsByPhone.get(lead.phone) || [], now, partners) }))
+    .map(lead => {
+      const events = eventsByPhone.get(lead.phone) || [];
+      return { lead, result: withOutcome(lead, scoreLead(lead, events, now, partners), events) };
+    })
     .sort(compareLeads);
 }
 

@@ -1,0 +1,247 @@
+// Runs supabase/schema.sql and supabase/part1.sql on a throwaway local Postgres. It never contacts Supabase.
+// Skipped unless embedded-postgres and pg are installed (see README). INTAKE_DB_MODULES can point to a folder that has them.
+import { test, describe, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+async function load(name) {
+  try {
+    const base = process.env.INTAKE_DB_MODULES;
+    const module = await import(base ? pathToFileURL(createRequire(join(base, "x.js")).resolve(name)).href : name);
+    return module.default;
+  } catch {
+    return null;
+  }
+}
+const EmbeddedPostgres = await load("embedded-postgres");
+const pg = await load("pg");
+const skip = EmbeddedPostgres && pg ? false : "embedded-postgres and pg are not installed";
+
+const sqlFile = name => readFileSync(new URL(`../supabase/${name}`, import.meta.url), "utf8");
+const freePort = () => new Promise(resolve => {
+  const probe = createServer().listen(0, "127.0.0.1", () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
+
+const WEB = { source: "web", type: "listing_view" };
+const WHATSAPP = { source: "whatsapp", type: "message", text: "hi" };
+const ROUNDS = 40;
+
+describe("intake_touch on a local database", { skip }, () => {
+  let server, port, admin, page, n8n;
+  let requests = 0;
+  let phones = 0;
+
+  const connect = async role => {
+    const client = new pg.Client({ host: "localhost", port, user: "postgres", password: "local", database: "postgres" });
+    await client.connect();
+    if (role) await client.query(`set role ${role}`);
+    return client;
+  };
+  // Like the site, every call runs as the anon role under row-level security.
+  const touch = async (payload, client = page) =>
+    (await client.query("select intake_touch($1) as r", [{ request_id: `r${++requests}`, ...payload }])).rows[0].r;
+  const newPhone = () => `+9198110${String(++phones).padStart(5, "0")}`;
+  const lead = async phone => (await page.query("select * from leads where phone = $1", [phone])).rows[0];
+  const count = async (from, values = []) => (await page.query(`select count(*)::int as n from ${from}`, values)).rows[0].n;
+  const raw = async id => (await page.query("select * from intake_raw where request_id = $1", [id])).rows[0];
+
+  before(async () => {
+    port = await freePort();
+    server = new EmbeddedPostgres({
+      databaseDir: mkdtempSync(join(tmpdir(), "intake-db-")), user: "postgres", password: "local", port,
+      persistent: false, onLog() {}, onError() {},
+    });
+    await server.initialise();
+    await server.start();
+    admin = await connect();
+    await admin.query("create role anon nologin");
+    await admin.query(sqlFile("schema.sql"));
+    await admin.query(`
+      alter table leads enable row level security;
+      alter table events enable row level security;
+      create policy demo on leads for all to anon using (true) with check (true);
+      create policy demo on events for all to anon using (true) with check (true);
+      grant usage on schema public to anon;
+      grant all on leads, events to anon;
+      insert into leads (phone, name, crm_stage) values ('+919800000001', 'Aarav', 'offer'), ('+0000000000003', 'Odd', 'new'), ('+919800000003', 'Vikram', 'applied');
+      insert into events (lead_phone, source, type) values ('+919800000001', 'web', 'listing_view');`);
+  });
+
+  after(async () => {
+    for (const client of [admin, page, n8n]) if (client) await client.end();
+    if (server) await server.stop();
+  });
+
+  test("the SQL runs twice, keeps old leads and registers their phones", async () => {
+    const snapshot = async () => {
+      const parts = [];
+      for (const q of ["leads order by phone", "events order by id", "partners order by id", "lead_identities order by value"]) {
+        parts.push((await admin.query(`select * from ${q}`)).rows);
+      }
+      return JSON.stringify(parts);
+    };
+    await admin.query(sqlFile("part1.sql"));
+    const once = await snapshot();
+    await admin.query(sqlFile("part1.sql"));
+    assert.equal(await snapshot(), once);
+    page = await connect("anon");
+    n8n = await connect("anon");
+    const leads = (await page.query("select * from leads")).rows;
+    assert.equal(leads.length, 3);
+    assert.ok(leads.every(l => l.lead_source === "unknown" && l.needs_review === false));
+    assert.equal(await count("lead_identities"), 3);
+    assert.equal(await count("partners"), 3);
+  });
+
+  test("a new lead from each source", async () => {
+    for (const lead_source of ["search", "paid", "counsellor", "platform", "referral", "ambassador", "direct", "unknown"]) {
+      const phone = newPhone();
+      const r = await touch({ ...WEB, phone, lead_source });
+      assert.equal(r.is_new, true);
+      assert.equal((await lead(phone)).lead_source, lead_source);
+    }
+  });
+
+  test("web then WhatsApp on one phone: one lead, two touches, first source kept", async () => {
+    const phone = newPhone();
+    await touch({ ...WEB, phone: phone.replace("+91", "+91 ").replace(/(\d{5})$/, "-$1"), lead_source: "search" });
+    const r = await touch({ ...WHATSAPP, phone: phone.slice(1), lead_source: "direct" });
+    assert.equal(r.matched_by, "phone");
+    assert.equal(await count("events where lead_phone = $1", [phone]), 2);
+    const l = await lead(phone);
+    assert.deepEqual([l.lead_source, l.latest_source], ["search", "direct"]);
+  });
+
+  test("a message with no source keeps the latest source; the next known one replaces it", async () => {
+    const phone = newPhone();
+    const sources = async () => {
+      const l = await lead(phone);
+      return [l.lead_source, l.latest_source];
+    };
+    await touch({ ...WHATSAPP, phone });
+    assert.deepEqual(await sources(), ["unknown", "unknown"], "nothing known yet");
+    await touch({ ...WEB, phone, lead_source: "search" });
+    await touch({ ...WEB, phone, lead_source: "paid" });
+    await touch({ ...WHATSAPP, phone });
+    assert.deepEqual(await sources(), ["search", "paid"]);
+    await touch({ ...WHATSAPP, phone, lead_source: "direct" });
+    assert.deepEqual(await sources(), ["search", "direct"]);
+  });
+
+  test("the same email with a new phone matches the same lead", async () => {
+    const [first, second] = [newPhone(), newPhone()];
+    await touch({ ...WEB, phone: first, email: " Same@X.com " });
+    const r = await touch({ ...WHATSAPP, phone: second, email: "same@x.com" });
+    assert.deepEqual([r.lead_phone, r.matched_by, r.is_new], [first, "email", false]);
+    assert.equal(await lead(second), undefined);
+    assert.equal((await touch({ ...WHATSAPP, phone: second })).lead_phone, first, "the new phone now matches too");
+  });
+
+  test("a partner's phone never matches and creates no lead", async () => {
+    const before = await count("leads");
+    const r = await touch({ ...WHATSAPP, phone: "+44 7700 900101" });
+    assert.equal(r.code, "partner_contact");
+    assert.equal(await count("leads"), before);
+    const row = await raw(r.request_id);
+    assert.equal(row.status, "failed");
+    assert.match(row.error, /belongs to a partner/);
+    const student = await touch({ ...WHATSAPP, phone: "+447700900101", email: "same@x.com" });
+    assert.equal(student.matched_by, "email", "the student's own email still counts");
+    assert.equal(await count("lead_identities where value = '+447700900101'"), 0);
+  });
+
+  test("phone and email of two leads: the phone wins and the lead needs review", async () => {
+    const [a, b] = [newPhone(), newPhone()];
+    await touch({ ...WEB, phone: a });
+    await touch({ ...WEB, phone: b, email: "b@x.com" });
+    const r = await touch({ ...WHATSAPP, phone: a, email: "b@x.com" });
+    assert.deepEqual([r.lead_phone, r.needs_review], [a, true]);
+    const l = await lead(a);
+    assert.match(l.review_reason, /belongs to lead/);
+    assert.equal(l.email, null);
+    assert.ok(await lead(b), "nothing was merged");
+  });
+
+  test("an old lead's unknown source is replaced once, together with its partner", async () => {
+    await touch({ ...WHATSAPP, phone: "+919800000003", partner_id: "campuskite" });
+    await touch({ ...WHATSAPP, phone: "+919800000003", partner_id: "lantern-advisors" });
+    const l = await lead("+919800000003");
+    assert.deepEqual([l.lead_source, l.partner_id, l.latest_source], ["platform", "campuskite", "counsellor"]);
+  });
+
+  test("the same request_id twice saves one event and gives the same answer", async () => {
+    const payload = { ...WHATSAPP, phone: newPhone(), request_id: "twice" };
+    const [a, b] = [await touch(payload), await touch(payload)];
+    assert.equal(a.event_id, b.event_id);
+    assert.deepEqual([a.duplicate, b.duplicate, b.is_new], [false, true, true]);
+    assert.equal(await count("events where request_id = 'twice'"), 1);
+  });
+
+  test("anonymous events have no lead until sign-in links them", async () => {
+    const phone = newPhone();
+    const anonymous = await touch({ ...WEB, visitor_id: "v1", lead_source: "paid" });
+    assert.deepEqual([anonymous.matched_by, anonymous.lead_phone], ["anonymous", null]);
+    const signIn = await touch({ visitor_id: "v1", phone, name: "N", lead_source: "paid" });
+    assert.deepEqual([signIn.merged_events, signIn.event_id], [1, null]);
+  });
+
+  test("a stage change moves the stage and is not a source touch", async () => {
+    const r = await touch({ phone: "+919800000001", source: "crm", type: "stage_change", fields: { stage: "deposit_paid" } });
+    assert.equal(r.ok, true);
+    const l = await lead("+919800000001");
+    assert.deepEqual([l.crm_stage, l.latest_source], ["deposit_paid", null]);
+    assert.equal((await touch({ phone: newPhone(), source: "crm", type: "stage_change" })).code, "lead_not_found");
+  });
+
+  test("bad input is recorded, and the same request can be sent again once fixed", async () => {
+    assert.equal((await touch({ ...WHATSAPP, phone: "9811100011" })).code, "invalid_contact");
+    assert.equal((await touch(WHATSAPP)).code, "no_contact");
+    assert.equal((await touch({ ...WHATSAPP, email: "nobody@x.com" })).code, "phone_required");
+    assert.equal((await touch({ phone: newPhone(), source: "fax", type: "x" })).code, "invalid_event");
+    await touch({ ...WHATSAPP, phone: "", request_id: "again" });
+    assert.equal((await touch({ ...WHATSAPP, phone: newPhone(), request_id: "again" })).ok, true);
+  });
+
+  test("a database error undoes the whole touch and is recorded", async () => {
+    await admin.query("alter table events add constraint boom check (text <> 'boom')");
+    const phone = newPhone();
+    const r = await touch({ ...WHATSAPP, phone, text: "boom" });
+    assert.equal(r.code, "database_error");
+    assert.equal(await lead(phone), undefined);
+    assert.equal((await raw(r.request_id)).status, "failed");
+  });
+
+  test("leads written directly by the old site still match, and can be deleted", async () => {
+    const phone = newPhone();
+    await page.query("insert into leads (phone, name) values ($1, 'Old')", [phone]);
+    await page.query("insert into events (lead_phone, source, type) values ($1, 'web', 'listing_view')", [phone]);
+    assert.equal((await touch({ ...WHATSAPP, phone })).is_new, false);
+    await page.query("delete from events where lead_phone = $1", [phone]);
+    await page.query("delete from leads where phone = $1", [phone]);
+  });
+
+  test(`two requests at the same moment never make duplicates (${ROUNDS} rounds)`, async () => {
+    for (let i = 0; i < ROUNDS; i++) {
+      const phone = newPhone();
+      const pair = await Promise.all([touch({ ...WEB, phone }), touch({ ...WHATSAPP, phone }, n8n)]);
+      assert.equal(pair.filter(r => r.is_new).length, 1);
+      assert.equal(await count("events where lead_phone = $1", [phone]), 2);
+
+      const same = { ...WHATSAPP, phone: newPhone(), request_id: `same-${i}` };
+      await Promise.all([touch(same), touch(same, n8n)]);
+      assert.equal(await count("events where request_id = $1", [same.request_id]), 1);
+
+      const email = `pair${i}@x.com`;
+      const [a, b] = await Promise.all([touch({ ...WHATSAPP, phone: newPhone(), email }), touch({ ...WHATSAPP, phone: newPhone(), email }, n8n)]);
+      assert.equal(a.lead_phone, b.lead_phone);
+    }
+  });
+});

@@ -1,14 +1,15 @@
 // Sends StayNear activity to Intent Radar as web events, and links the visitor to a lead.
-// Supabase access goes through ../js/db.js, which reads the URL and publishable key from ../js/config.js.
+// Every write goes through intakeTouch in ../js/db.js, which uses the publishable key from ../js/config.js.
 //
 // Before sign-in, events carry only an anonymous browser ID (visitor_id) and no phone.
-// Once the visitor has a lead (sign-in or an enquiry), one PATCH gives those events the lead's phone,
-// and later events carry both. Nothing is tracked until the visitor accepts, and nothing after a decline.
+// Signing in or enquiring sends one touch that finds or creates the lead and links those events to it.
+// Nothing is tracked until the visitor accepts, and nothing after a decline.
 
-import { getLeads, upsertLead, addEvent, mergeVisitor } from "../js/db.js";
+import { getLeads, getPartner, intakeTouch } from "../js/db.js";
 import { nextOwner, sendMessage } from "../js/signal.js";
 import { propertyById, UNIVERSITIES } from "./data.js";
 import { createVisitorStore } from "./visitor.js";
+import { createSourceStore, detectTouch, partnerParam, touchPayload } from "./source.js";
 
 const TYPES = new Set(["listing_view", "room_saved", "price_view", "enquiry_started"]);
 // Each of these is sent at most once per property in this browser session.
@@ -28,6 +29,7 @@ function storageArea(name) {
 const local = storageArea("localStorage");
 const session = storageArea("sessionStorage");
 const store = createVisitorStore(local);
+const sources = createSourceStore(local);
 
 // ui.js turns these into toasts, so this module needs no UI imports.
 function note(message) {
@@ -55,6 +57,8 @@ function remove(storage, key) {
 export const currentVisitor = () => readJson(local, IDENTITY_KEY, null);
 export const consentChoice = () => store.consent();
 export const visitorId = () => store.id();
+export const firstTouch = () => sources.first();
+export const latestTouch = () => sources.latest();
 
 function changed() {
   window.dispatchEvent(new CustomEvent("staynear:visitor"));
@@ -65,74 +69,103 @@ function updateIdentity(phone, patch) {
   if (latest && latest.phone === phone) writeJson(local, IDENTITY_KEY, { ...latest, ...patch });
 }
 
-// Creates the lead on first sign-in, with the same owner rule as the board. An existing phone is left alone.
-async function ensureLead(visitor) {
-  if (!visitor) return false;
-  if (visitor.synced) return true;
-  try {
-    const leads = await getLeads();
-    if (!leads.some(l => l.phone === visitor.phone)) {
-      await upsertLead({ phone: visitor.phone, name: visitor.name, crm_stage: "new", owner: nextOwner(leads) });
-    }
-    updateIdentity(visitor.phone, { synced: true });
-    return true;
-  } catch {
-    note("Could not reach Intent Radar. Your visit is not being tracked right now.");
-    return false;
+/* ---------- Where the visitor came from ---------- */
+
+let arrival = null;
+
+// Every write waits for this, so an early event cannot go out without its source.
+const arrived = (async () => {
+  const { search = "" } = window.location || {};
+  const referrer = window.document ? window.document.referrer : "";
+  const id = partnerParam(search);
+  let partner = null;
+  if (id) {
+    try { partner = await getPartner(id); } catch { /* treated as an unknown partner */ }
   }
-}
+  arrival = detectTouch({ search, referrer, partner });
+  sources.arrive(arrival);
+  if (store.consent() === "accepted") sources.save();
+  changed();
+})();
 
-let merging = null;
-const failedMerges = new Set();
+// The source is only shared after the visitor accepts.
+const origin = touch => (store.consent() === "accepted" ? touchPayload(touch) : {});
 
-// Links this browser's anonymous events to the lead. Runs once per browser ID and phone; a failure is retried once, then logged.
+/* ---------- Linking the visitor to a lead ---------- */
+
+// Refusals that will not change by trying again with the same details.
+const REFUSED = new Set(["partner_contact", "invalid_contact", "phone_required"]);
+
+const isLinked = (visitor, id) => Boolean(visitor && visitor.synced && (!id || visitor.mergedId === id));
+
+let linking = null;
+
+// Finds or creates the lead and links this browser's anonymous events to it, in one database call.
+// Runs again when the visitor accepts tracking after signing in. Resolves to true once a lead exists.
 function identify() {
-  const id = store.id();
   const visitor = currentVisitor();
-  if (!id || !visitor || !visitor.synced) return Promise.resolve(false);
-  if (visitor.mergedId === id) return Promise.resolve(true);
-  const attempt = `${id}|${visitor.phone}`;
-  if (failedMerges.has(attempt)) return Promise.resolve(false);
-  if (merging) return merging;
+  const id = store.id();
+  if (!visitor || visitor.refused) return Promise.resolve(false);
+  if (isLinked(visitor, id)) return Promise.resolve(true);
+  if (linking) return linking.then(identify);
 
-  merging = (async () => {
+  linking = (async () => {
+    await arrived;
+    const request_id = crypto.randomUUID();
     for (let tries = 1; tries <= 2; tries++) {
       try {
-        const merged = await mergeVisitor(id, visitor.phone);
-        updateIdentity(visitor.phone, { mergedId: id, merged });
+        const owner = visitor.synced ? null : nextOwner(await getLeads());
+        const saved = await intakeTouch({
+          request_id, phone: visitor.phone, name: visitor.name, email: visitor.email, owner,
+          visitor_id: id, ...origin(sources.first()),
+        });
+        updateIdentity(visitor.phone, { synced: true, leadPhone: saved.lead_phone, mergedId: id, merged: (visitor.merged || 0) + saved.merged_events });
         changed();
         return true;
       } catch (err) {
+        if (REFUSED.has(err.code)) {
+          updateIdentity(visitor.phone, { refused: true });
+          note(err.message);
+          return false;
+        }
         if (tries === 1) { await wait(RETRY_MS); continue; }
-        failedMerges.add(attempt);
-        console.warn("StayNear: could not link this browser's earlier activity to the lead.", err);
+        console.warn("StayNear: could not link this visitor to a lead.", err);
+        note("Could not reach Intent Radar. Your visit is not linked to you right now.");
       }
     }
-    return false;
-  })().finally(() => { merging = null; });
-  return merging;
+    return Boolean(visitor.synced);
+  })();
+  const running = linking;
+  running.finally(() => { if (linking === running) linking = null; });
+  return running;
 }
 
 export function setConsent(choice) {
   store.setConsent(choice);
+  if (choice === "accepted") sources.save();
+  else sources.clearSaved();
   changed();
   if (choice === "accepted") identify();
 }
 
-export async function signIn({ name, phone }) {
-  writeJson(local, IDENTITY_KEY, { name, phone, synced: false });
+export function signIn({ name, phone, email = "" }) {
+  writeJson(local, IDENTITY_KEY, { name, phone, email, synced: false });
   changed();
-  const linked = await ensureLead(currentVisitor());
-  if (linked) await identify();
-  return linked;
+  return identify();
 }
 
-// A new person may use this device next, so they get a fresh anonymous ID.
-export function signOut() {
-  remove(local, IDENTITY_KEY);
+// A new person may use this device next, so they get a fresh anonymous ID and source.
+function startFresh() {
   store.clearId();
   store.id();
+  sources.restart(arrival);
+  if (store.consent() === "accepted") sources.save();
   changed();
+}
+
+export function signOut() {
+  remove(local, IDENTITY_KEY);
+  startFresh();
 }
 
 // Clears everything this demo stores and starts a fresh anonymous visitor.
@@ -143,26 +176,23 @@ export function resetVisitor() {
   } catch { /* ignore */ }
   remove(session, SENT_KEY);
   lastCall.clear();
-  failedMerges.clear();
-  store.clearId();
   if (store.consent() === "declined") store.clearConsent();
-  store.id();
-  changed();
+  startFresh();
 }
 
-async function insert(row) {
+// Both tries carry the same request_id, so an event that was saved but not confirmed is not saved again.
+async function insert(payload) {
   try {
-    await addEvent(row);
+    return await intakeTouch(payload);
   } catch {
     await wait(RETRY_MS);
     try {
-      await addEvent(row);
+      return await intakeTouch(payload);
     } catch {
       note("Could not save that activity. Browsing still works.");
-      return false;
+      return null;
     }
   }
-  return true;
 }
 
 export async function track(type, detail = {}) {
@@ -187,43 +217,48 @@ export async function track(type, detail = {}) {
     writeJson(session, SENT_KEY, [...again]);
   };
 
-  // Signed in with a lead row: link earlier activity first, then send the phone too. Otherwise send it anonymously.
-  const visitor = currentVisitor();
-  const linked = visitor ? await ensureLead(visitor) : false;
-  if (linked) await identify();
+  // Signed in with a lead: send the phone too. Otherwise send it anonymously.
+  await arrived;
+  const linked = await identify();
+  const visitor = linked ? currentVisitor() : null;
 
   const property = propertyById(propertyId);
-  const ok = await insert({
+  const saved = await insert({
+    request_id: crypto.randomUUID(),
     visitor_id: id,
-    lead_phone: linked ? visitor.phone : null,
+    phone: visitor ? visitor.phone : null,
     source: "web",
     type,
     text: `Tracked from demo site: ${property ? property.name : "StayNear"}`,
     fields: {},
+    ...origin(sources.latest()),
   });
-  if (!ok) forget();
+  if (!saved) forget();
 }
 
 // An enquiry is read like a WhatsApp message through the same path as the board's signal console.
-// It is sent even after a decline, because the visitor typed and sent it; only the browser ID is withheld.
+// It is sent even after a decline, because the visitor typed and sent it; the browser ID and source are withheld.
 export async function sendEnquiry({ name, phone, text }) {
   const visitor = currentVisitor() || { name, phone };
-  const linked = await ensureLead(visitor);
+  const linked = await identify();
   let owner = null;
   if (!linked) {
     try { owner = nextOwner(await getLeads()); } catch { owner = null; }
   }
+  const id = store.id();
   const result = await sendMessage({
     phone: visitor.phone,
     name: visitor.name,
+    email: visitor.email,
     source: "whatsapp",
     text,
-    isNew: !linked,
     owner,
+    visitorId: id,
+    origin: origin(linked ? sources.latest() : sources.first()),
     universities: Object.values(UNIVERSITIES).flat(),
   });
-  // The message reached the database, so the lead row exists now.
-  updateIdentity(visitor.phone, { synced: true });
+  // The message reached the database, so the lead exists now.
+  updateIdentity(visitor.phone, { synced: true, leadPhone: result.leadPhone, merged: ((currentVisitor() || {}).merged || 0) + result.merged });
   await identify();
   return result;
 }

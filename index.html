@@ -83,7 +83,12 @@
 
       <p id="filter-note" class="note" hidden>
         <span id="filter-note-text"></span>
-        <button class="link-button" type="button" data-filter="All">Show all leads</button>
+        <button class="link-button" type="button" data-show-all>Show all leads</button>
+      </p>
+
+      <p class="source-filter">
+        <label class="label" for="source-filter">Source</label>
+        <select id="source-filter" class="field"></select>
       </p>
 
       <section class="board" aria-label="Leads ranked by intent">
@@ -163,6 +168,9 @@
           <label class="label" for="c-phone">Phone</label>
           <input id="c-phone" class="field num" type="tel" autocomplete="off" placeholder="+919812345678">
           <p id="c-phone-error" class="field-error" hidden></p>
+          <label class="label" for="c-email">Email (optional)</label>
+          <input id="c-email" class="field" type="email" autocomplete="off" placeholder="asha@example.com">
+          <p id="c-email-error" class="field-error" hidden></p>
         </div>
       </div>
 
@@ -196,6 +204,17 @@
           <button class="web-action" type="button" data-web="price_view">Viewed price</button>
           <button class="web-action" type="button" data-web="enquiry_started">Started enquiry</button>
         </div>
+
+        <div class="console-origin">
+          <div>
+            <label class="label" for="c-source">Came from</label>
+            <select id="c-source" class="field"></select>
+          </div>
+          <div>
+            <label class="label" for="c-partner">Partner</label>
+            <select id="c-partner" class="field"></select>
+          </div>
+        </div>
       </div>
 
       <div class="console-col console-readout" aria-live="polite">
@@ -218,6 +237,7 @@
         <h2 id="d-name" class="d-name"></h2>
         <p id="d-sub" class="d-sub"></p>
         <p class="d-contact"><span id="d-phone" class="num"></span><span id="d-owner"></span></p>
+        <p id="d-review" class="d-review" hidden><span class="review-tag">Needs review</span> <span id="d-review-reason"></span></p>
       </div>
       <div class="d-scorebox">
         <span id="d-bucket" class="bucket-label"></span>
@@ -244,6 +264,11 @@
       </div>
       <ol id="d-rail" class="stage-rail"></ol>
       <p id="d-stage-note" class="note d-note" role="status" hidden></p>
+    </section>
+
+    <section class="d-section" aria-labelledby="d-origin-h">
+      <h3 id="d-origin-h" class="label">Where they came from</h3>
+      <dl id="d-origin" class="fields"></dl>
     </section>
 
     <section class="d-section" aria-labelledby="d-why-h">

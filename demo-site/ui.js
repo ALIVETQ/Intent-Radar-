@@ -1,5 +1,6 @@
-import { track, currentVisitor, signIn, signOut, sendEnquiry, consentChoice, setConsent } from "./tracker.js";
-import { PHONE_PATTERN } from "../js/signal.js";
+import { track, currentVisitor, signIn, signOut, sendEnquiry, consentChoice, setConsent, latestTouch } from "./tracker.js";
+import { carryParams } from "./source.js";
+import { validateNewLead } from "../js/signal.js";
 import { media, icon } from "./art.js";
 import { setupPresenter } from "./presenter.js";
 import { initTheme } from "../js/theme.js";
@@ -148,7 +149,6 @@ function showError(input, message) {
 
 /* ---------- Visitor sign-in ---------- */
 
-
 function renderAccount(slot) {
   const visitor = currentVisitor();
   slot.replaceChildren();
@@ -177,7 +177,7 @@ let signInDialog = null;
 function openSignIn(opener) {
   if (!signInDialog) {
     signInDialog = makeDialog("sign-in", "Sign in", `
-      <p class="muted">This is a demo. Your name and phone create a test lead in Intent Radar.</p>
+      <p class="muted">This is a demo. Your details create a test lead in Intent Radar.</p>
       <form class="form" novalidate>
         <label for="signin-name">Name</label>
         <input id="signin-name" name="name" autocomplete="name" required aria-describedby="signin-name-error">
@@ -185,6 +185,9 @@ function openSignIn(opener) {
         <label for="signin-phone">Phone (international format)</label>
         <input id="signin-phone" name="phone" type="tel" autocomplete="tel" placeholder="+919812345678" required aria-describedby="signin-phone-error">
         <p id="signin-phone-error" class="field-error" role="alert"></p>
+        <label for="signin-email">Email (optional)</label>
+        <input id="signin-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="signin-email-error">
+        <p id="signin-email-error" class="field-error" role="alert"></p>
         <button class="button button-primary" type="submit">Sign in</button>
       </form>`);
     const form = signInDialog.querySelector("form");
@@ -192,11 +195,12 @@ function openSignIn(opener) {
       event.preventDefault();
       const name = form.name.value.trim();
       const phone = form.phone.value.trim();
-      showError(form.name, name ? "" : "Enter your name.");
-      showError(form.phone, PHONE_PATTERN.test(phone) ? "" : "Use international format, for example +919812345678.");
-      if (!name || !PHONE_PATTERN.test(phone)) return;
+      const email = form.email.value.trim();
+      const errors = validateNewLead(name, phone, email);
+      for (const field of ["name", "phone", "email"]) showError(form[field], errors[field]);
+      if (Object.keys(errors).length) return;
       signInDialog.close();
-      signIn({ name, phone });
+      signIn({ name, phone, email });
       toast(consentChoice() === "accepted"
         ? `Signed in as ${name.split(" ")[0]}. Your earlier browsing is now linked to you (demo).`
         : `Signed in as ${name.split(" ")[0]}.`);
@@ -239,10 +243,10 @@ export function openEnquiry(property, opener) {
       const name = form.name.value.trim();
       const phone = form.phone.value.trim();
       const message = form.message.value.trim();
-      showError(form.name, name ? "" : "Enter your name.");
-      showError(form.phone, PHONE_PATTERN.test(phone) ? "" : "Use international format, for example +919812345678.");
-      showError(form.message, message ? "" : "Tell us what you are looking for.");
-      if (!name || !PHONE_PATTERN.test(phone) || !message) return;
+      const errors = validateNewLead(name, phone);
+      if (!message) errors.message = "Tell us what you are looking for.";
+      for (const field of ["name", "phone", "message"]) showError(form[field], errors[field]);
+      if (Object.keys(errors).length) return;
       submitEnquiry(form, done, { name, phone, message });
     });
   }
@@ -267,9 +271,9 @@ async function submitEnquiry(form, done, { name, phone, message }) {
   if (!currentVisitor()) signIn({ name, phone });
   try {
     const result = await sendEnquiry({ name, phone, text: message });
-    const reader = result.readBy === "GEMINI" ? "Gemini" : "the built-in reader";
-    done.querySelector(".done-reader").textContent = `Read by ${reader}${result.fellBack ? " (n8n unavailable)" : ""}.`;
-    toast(`Enquiry sent. Read by ${reader}.`);
+    const reader = { GEMINI: "Read by Gemini", "LOCAL RULES": "Read by the built-in reader" }[result.readBy] || "Saved, but not read yet";
+    done.querySelector(".done-reader").textContent = `${reader}${result.fellBack ? " (n8n unavailable)" : ""}.`;
+    toast(`Enquiry sent. ${reader}.`);
     form.hidden = true;
     done.hidden = false;
     done.querySelector("button").focus();
@@ -323,6 +327,30 @@ function renderConsent() {
   consentBox.hidden = false;
 }
 
+/* ---------- Partner links ---------- */
+
+// Until the visitor chooses, their arrival is not stored, so links pass the partner, ref and utm values along.
+const carry = href => (consentChoice() ? href : carryParams(new URL(href, location.href), location.search));
+
+export function goTo(href) {
+  location.href = carry(href);
+}
+
+function wireLinks() {
+  const folder = new URL(".", location.href).href;
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (link && link.href.startsWith(folder)) link.href = carry(link.href);
+  }, { capture: true });
+}
+
+function renderPartner(box) {
+  const touch = latestTouch();
+  const name = touch && touch.partner_name;
+  box.hidden = !name;
+  if (name) $("#partner-name").textContent = name;
+}
+
 /* ---------- Page chrome ---------- */
 
 export function mountChrome() {
@@ -344,17 +372,20 @@ export function mountChrome() {
         </button>
       </div>
     </div>
+    <p class="partner-banner" id="partner-banner" hidden>Recommended by <strong id="partner-name"></strong></p>
     <p class="track-banner label" id="track-banner" hidden>Browsing anonymously. Sign in or send an enquiry to link this visit to you (demo)</p>`;
   const account = $("#account");
   const banner = $("#track-banner");
   const refresh = () => {
     renderAccount(account);
+    renderPartner($("#partner-banner"));
     banner.hidden = Boolean(currentVisitor()) || consentChoice() !== "accepted";
     renderConsent();
   };
   refresh();
   window.addEventListener("staynear:visitor", refresh);
   window.addEventListener("staynear:note", event => toast(event.detail));
+  wireLinks();
   setupPresenter();
   initTheme();
 

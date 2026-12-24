@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { upsertLead, addEvent } from "./db.js";
+import { intakeTouch } from "./db.js";
 
 const DAY_MS = 86_400_000;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -12,6 +12,7 @@ export const FIELD_KEYS = [
 ];
 
 export const PHONE_PATTERN = /^\+\d{10,15}$/;
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const WEBHOOK_TIMEOUT_MS = 10_000;
 
 // The local fallback reader. Every keyword list and number it uses lives here.
@@ -190,10 +191,11 @@ export function extractFields(text, { universities = [], now = new Date() } = {}
   };
 }
 
-export function validateNewLead(name, phone) {
+export function validateNewLead(name, phone, email = "") {
   const errors = {};
   if (!String(name || "").trim()) errors.name = "Enter a name.";
   if (!PHONE_PATTERN.test(String(phone || "").trim())) errors.phone = "Use international format, for example +919812345678.";
+  if (String(email || "").trim() && !EMAIL_PATTERN.test(String(email).trim())) errors.email = "Enter a full email, or leave it empty.";
   return errors;
 }
 
@@ -225,31 +227,35 @@ async function askWebhook(payload) {
   }
 }
 
-// Sends one WhatsApp message or call note. Returns who read it, the fields, and the written event when the page wrote it.
-export async function sendMessage({ phone, name, source, text, isNew, owner, universities }) {
+// Sends one WhatsApp message or call note. Returns who read it, the fields, and the lead it was saved on.
+// origin is where the student came from: lead_source, partner_id, referrer_phone and utm.
+// n8n and the local fallback share one request_id, so a slow n8n run that finishes later saves nothing twice.
+export async function sendMessage({ phone, name, email, source, text, owner, visitorId, origin = {}, universities }) {
+  const touch = { request_id: crypto.randomUUID(), phone, name, email, owner, visitor_id: visitorId, source, text, ...origin };
   let fellBack = false;
   if (CONFIG.N8N_WEBHOOK_URL) {
-    const reply = await askWebhook({ phone, name, source, text });
-    if (reply) return { readBy: "GEMINI", fellBack: false, fields: reply.fields || {}, eventId: reply.event_id ?? null, event: null, lead: null };
+    const reply = await askWebhook(touch);
+    if (reply) {
+      return {
+        readBy: reply.read === false ? "NOBODY (Gemini failed, message saved)" : "GEMINI",
+        fellBack: false,
+        fields: reply.fields || {},
+        leadPhone: reply.lead_phone || phone,
+        merged: reply.merged_events || 0,
+      };
+    }
     fellBack = true;
   }
 
   const fields = extractFields(text, { universities });
-  const lead = isNew ? { phone, name, crm_stage: "new", owner } : null;
-  if (lead) await upsertLead(lead);
-  const event = await addEvent({
-    lead_phone: phone,
-    source,
-    type: source === "call" ? "call_note" : "message",
-    text,
-    fields,
-  });
-  return { readBy: "LOCAL RULES", fellBack, fields, eventId: event && event.id, event, lead };
+  const saved = await intakeTouch({ ...touch, type: source === "call" ? "call_note" : "message", fields });
+  return { readBy: "LOCAL RULES", fellBack, fields, leadPhone: saved.lead_phone, merged: saved.merged_events };
 }
 
-export async function sendWebEvent({ phone, name, type, isNew, owner }) {
-  const lead = isNew ? { phone, name, crm_stage: "new", owner } : null;
-  if (lead) await upsertLead(lead);
-  const event = await addEvent({ lead_phone: phone, source: "web", type, text: "Simulated in the signal panel", fields: {} });
-  return { event, lead };
+export async function sendWebEvent({ phone, name, email, type, owner, origin = {} }) {
+  const saved = await intakeTouch({
+    request_id: crypto.randomUUID(), phone, name, email, owner,
+    source: "web", type, text: "Simulated in the signal panel", fields: {}, ...origin,
+  });
+  return { leadPhone: saved.lead_phone };
 }

@@ -1,10 +1,11 @@
-import { getLeads, getEvents, setStage, addEvent } from "./db.js";
+import { getLeads, getEvents, getPartners, getIdentities, intakeTouch } from "./db.js";
 import { leadEvents, countAnonymousVisitors } from "./visitors.js";
 import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
 import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
 import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
+import { SOURCE_NAMES, sourceOf } from "./sources.js";
 import { createRadar } from "./radar.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
@@ -26,6 +27,7 @@ const staleBox = document.getElementById("stale");
 const staleText = document.getElementById("stale-text");
 const filterNote = document.getElementById("filter-note");
 const filterNoteText = document.getElementById("filter-note-text");
+const sourceSelect = document.getElementById("source-filter");
 const stateBox = document.getElementById("board-state");
 const stateText = document.getElementById("board-state-text");
 const stateRetry = document.getElementById("board-state-retry");
@@ -50,6 +52,9 @@ function setClass(node, name, on) {
 }
 
 let filter = "All";
+let sourceFilter = "All";
+let partners = [];
+let identities = [];
 let items = null;
 let latestLoad = 0;
 let lastGoodAt = null;
@@ -62,8 +67,6 @@ let anonVisitors = 0;
 let eventsByPhone = new Map();
 let returnFocus = null;
 const pendingStages = new Map();
-const localLeads = new Map();
-const localEvents = new Map();
 
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
@@ -115,13 +118,15 @@ function renderLive() {
 }
 
 function render(now = new Date()) {
-  const counts = countBuckets(items);
+  // The source filter narrows the whole board, so the counts always match the rows.
+  const inSource = sourceFilter === "All" ? items : items.filter(i => sourceOf(i.lead) === sourceFilter);
+  const counts = countBuckets(inSource);
   if (signalCount.textContent !== String(signals)) signalCount.textContent = signals;
   if (anonCountEl.textContent !== String(anonVisitors)) anonCountEl.textContent = anonVisitors;
 
   for (const node of document.querySelectorAll("[data-count]")) {
     const bucket = node.dataset.count;
-    const value = bucket === "All" ? items.length : counts[bucket];
+    const value = bucket === "All" ? inSource.length : counts[bucket];
     if (node.classList.contains("odometer")) odometer(node, value);
     else if (node.textContent !== String(value)) node.textContent = value;
   }
@@ -131,25 +136,27 @@ function render(now = new Date()) {
   }
   renderPipeline(pipelineBar, counts);
 
-  board.render(items, filter, now);
-  radar.render(items, filter);
+  board.render(inSource, filter, now, partners);
+  radar.render(inSource, filter);
   panel.syncLeads(items.map(i => i.lead));
   show(skeletonEl, false);
 
-  const shown = filter === "All" ? items.length : counts[filter];
-  show(filterNote, filter !== "All");
-  if (filter !== "All") {
-    const note = `Showing ${shown} ${filter} ${shown === 1 ? "lead" : "leads"}.`;
+  const shown = filter === "All" ? inSource.length : counts[filter];
+  const what = filter === "All" ? "" : `${filter} `;
+  const from = sourceFilter === "All" ? "" : ` with source ${SOURCE_NAMES[sourceFilter]}`;
+  show(filterNote, Boolean(what || from));
+  if (what || from) {
+    const note = `Showing ${shown} ${what}${shown === 1 ? "lead" : "leads"}${from}.`;
     if (filterNoteText.textContent !== note) filterNoteText.textContent = note;
   }
 
   if (items.length === 0) showBoardState("empty", "No leads yet. Leads appear here as soon as they are added to the database.");
-  else if (shown === 0) showBoardState("empty", `No ${filter} leads right now.`);
+  else if (shown === 0) showBoardState("empty", `No ${what}leads${from} right now.`);
   else showBoardState(null);
 
   if (drawer.key) {
     const item = findItem(drawer.key);
-    if (item) drawer.update(item, eventsByPhone.get(drawer.key) || [], now);
+    if (item) drawer.update({ ...item, partners, identities }, eventsByPhone.get(drawer.key) || [], now);
     else closeDrawer();
   }
 }
@@ -203,7 +210,7 @@ function openLead(key, from) {
   app.inert = true;
   setClass(document.body, "has-drawer", true);
   panel.selectLead(key);
-  drawer.open(key, item, eventsByPhone.get(key) || [], new Date());
+  drawer.open(key, { ...item, partners, identities }, eventsByPhone.get(key) || [], new Date());
 }
 
 function closeDrawer() {
@@ -231,7 +238,11 @@ async function changeStage(key, stage) {
   render();
 
   try {
-    await setStage(key, stage);
+    // One call moves the stage and writes the timeline entry together.
+    await intakeTouch({
+      request_id: crypto.randomUUID(), phone: key, source: "crm", type: "stage_change",
+      text: `Stage moved to ${label}`, fields: { stage },
+    });
   } catch (err) {
     pendingStages.delete(key);
     rebuild(new Date());
@@ -245,11 +256,6 @@ async function changeStage(key, stage) {
   const lead = rawLeads.find(l => l.phone === key);
   if (lead) lead.crm_stage = stage;
   pendingStages.delete(key);
-  try {
-    await addEvent({ lead_phone: key, source: "crm", type: "stage_change", text: `Stage moved to ${label}`, fields: { stage } });
-  } catch (err) {
-    drawer.showStageNote(`Stage saved, but the timeline entry could not be written (${err.message}).`);
-  }
   drawer.setStageBusy(false);
   await load();
   const saved = rawLeads.find(l => l.phone === key);
@@ -266,6 +272,25 @@ function setFilter(next) {
     }
   }
   if (items) render();
+}
+
+function setSourceFilter(next) {
+  sourceFilter = next;
+  sourceSelect.value = next;
+  if (items) render();
+}
+
+// Partners rarely change, so they are read once. The board still works if these reads fail.
+async function loadOrigins() {
+  const [partnerRows, identityRows] = await Promise.all([
+    partners.length ? partners : getPartners().catch(() => []),
+    getIdentities().catch(() => identities),
+  ]);
+  identities = identityRows;
+  if (partnerRows !== partners) {
+    partners = partnerRows;
+    panel.syncPartners(partners);
+  }
 }
 
 function showFailure(err) {
@@ -289,15 +314,13 @@ async function load() {
   const id = ++latestLoad;
   clearTimeout(pollTimer);
   try {
-    const [leads, events] = await Promise.all([getLeads(), getEvents()]);
+    const [leads, events] = await Promise.all([getLeads(), getEvents(), loadOrigins()]);
     if (id !== latestLoad) { schedulePoll(); return; }
     const now = new Date();
-    for (const lead of leads) localLeads.delete(lead.phone);
-    for (const event of events) localEvents.delete(event.id);
-    rawLeads = [...leads, ...localLeads.values()];
+    rawLeads = leads;
     // Anonymous StayNear events (no phone yet) are only counted; they never make rows or scores.
     anonVisitors = countAnonymousVisitors(events, now);
-    rawEvents = leadEvents([...events, ...localEvents.values()]);
+    rawEvents = leadEvents(events);
     rebuild(now);
     const first = !lastGoodAt;
     lastGoodAt = now;
@@ -316,31 +339,21 @@ async function load() {
 document.addEventListener("click", e => {
   const filterButton = e.target.closest("button[data-filter]");
   if (filterButton) setFilter(filterButton.dataset.filter);
+  if (e.target.closest("[data-show-all]")) { setFilter("All"); setSourceFilter("All"); }
   if (e.target.closest("[data-retry]")) load();
 });
 
-function snapshot(key) {
-  const item = findItem(key);
+sourceSelect.replaceChildren(new Option("All sources", "All"), ...Object.entries(SOURCE_NAMES).map(([value, label]) => new Option(label, value)));
+sourceSelect.addEventListener("change", () => setSourceFilter(sourceSelect.value));
+
+function snapshot(list, key) {
+  const item = list && list.find(i => i.lead.phone === key);
   return item ? { score: item.result.score, bucket: item.result.bucket } : null;
 }
 
 function readable(err, what) {
   if (err instanceof TypeError) return `Could not reach the database (${err.message}). The ${what} was not saved.`;
-  return `Could not save the ${what}. ${err.message}.`;
-}
-
-function mergeLocal({ lead, event }) {
-  if (lead && !rawLeads.some(l => l.phone === lead.phone)) {
-    const row = { ...lead, created_at: new Date().toISOString() };
-    localLeads.set(lead.phone, row);
-    rawLeads = [...rawLeads, row];
-  }
-  if (event && !rawEvents.some(e => e.id === event.id)) {
-    localEvents.set(event.id, event);
-    rawEvents = [...rawEvents, event];
-  }
-  rebuild(new Date());
-  render();
+  return `Could not save the ${what}. ${err.message.replace(/\.$/, "")}.`;
 }
 
 function celebrate(key, before) {
@@ -358,7 +371,7 @@ function celebrate(key, before) {
 }
 
 async function writeSignal(key, what, write) {
-  const before = snapshot(key);
+  const before = items;
   latestLoad += 1;
   let result;
   try {
@@ -367,16 +380,17 @@ async function writeSignal(key, what, write) {
     load();
     return { error: readable(err, what) };
   }
-  if (result.event) mergeLocal(result);
-  else await load();
-  celebrate(key, before);
+  await load();
+  // An email match can save this on a lead with a different main phone.
+  const saved = result.leadPhone || key;
+  celebrate(saved, snapshot(before, saved));
   return result;
 }
 
-function handleMessage({ phone, name, isNew, source, text }) {
+function handleMessage({ phone, name, email, isNew, source, text, origin }) {
   return writeSignal(phone, source === "call" ? "call note" : "message", async () => {
     const result = await sendMessage({
-      phone, name, source, text, isNew,
+      phone, name, email, source, text, origin,
       owner: isNew ? nextOwner(rawLeads) : undefined,
       universities: [...new Set(rawLeads.map(l => l.university).filter(Boolean))],
     });
@@ -388,9 +402,9 @@ function handleMessage({ phone, name, isNew, source, text }) {
   });
 }
 
-function handleWeb({ phone, name, isNew, type }) {
+function handleWeb({ phone, name, email, isNew, type, origin }) {
   return writeSignal(phone, "web event", () => sendWebEvent({
-    phone, name, type, isNew, owner: isNew ? nextOwner(rawLeads) : undefined,
+    phone, name, email, type, origin, owner: isNew ? nextOwner(rawLeads) : undefined,
   }));
 }
 

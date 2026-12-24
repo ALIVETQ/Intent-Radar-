@@ -3,7 +3,8 @@
 
 import { scoreLead } from "../js/scoring.js";
 import { getLeadWithEvents, getAnonymousEvents } from "../js/db.js";
-import { currentVisitor, resetVisitor, consentChoice, visitorId } from "./tracker.js";
+import { sourceName } from "../js/sources.js";
+import { currentVisitor, resetVisitor, consentChoice, visitorId, firstTouch, latestTouch } from "./tracker.js";
 
 const REFRESH_MS = 4000;
 const TYPING = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -35,9 +36,26 @@ function identityLine(anonCount) {
   return `Anonymous visitor, ${anonCount} ${anonCount === 1 ? "event" : "events"}, not yet identified`;
 }
 
+function describeTouch(touch) {
+  const detail = touch.partner_name || touch.referrer_phone || (touch.utm && Object.values(touch.utm).join(", "));
+  return detail ? `${sourceName(touch.lead_source)} (${detail})` : sourceName(touch.lead_source);
+}
+
+// The detected source, and whether it is remembered yet.
+function sourceLine() {
+  const first = firstTouch();
+  const latest = latestTouch();
+  if (!first) return "Source: detecting";
+  const choice = consentChoice();
+  if (choice === "declined") return `Source: ${describeTouch(first)}. Not stored or sent, the visitor declined.`;
+  if (choice !== "accepted") return `Source: ${describeTouch(first)}. In memory only until the visitor accepts.`;
+  const same = describeTouch(first) === describeTouch(latest);
+  return same ? `Source: ${describeTouch(first)}` : `First source: ${describeTouch(first)}. Latest: ${describeTouch(latest)}`;
+}
+
 function render(body, { lead, events, error, anonCount }) {
   body.replaceChildren();
-  body.append(el("p", "label presenter-identity", identityLine(anonCount)));
+  body.append(el("p", "label presenter-identity", identityLine(anonCount)), el("p", "label presenter-identity presenter-source", sourceLine()));
   const visitor = currentVisitor();
   if (!visitor) {
     if (error) body.append(el("p", "presenter-error label", "Could not reach Intent Radar. Trying again in 4 seconds."));
@@ -86,7 +104,7 @@ async function refresh() {
   const merged = Boolean(visitor && id && visitor.mergedId === id);
   try {
     const [data, anon] = await Promise.all([
-      visitor ? getLeadWithEvents(visitor.phone) : {},
+      visitor ? getLeadWithEvents(visitor.leadPhone || visitor.phone) : {},
       id && !merged ? getAnonymousEvents(id) : null,
     ]);
     render(body, { ...data, anonCount: anon ? anon.length : null });

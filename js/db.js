@@ -36,39 +36,30 @@ export async function getLeadWithEvents(phone) {
   return { lead: leads[0] || null, events };
 }
 
-export function setStage(phone, stage) {
-  return request(`leads?phone=eq.${encodeURIComponent(phone)}`, { method: "PATCH", body: { crm_stage: stage } });
+export function getPartners() {
+  return request("partners?select=id,name,type&order=name.asc");
 }
 
-export function upsertLead(lead) {
-  return request("leads?on_conflict=phone", {
-    method: "POST",
-    body: lead,
-    prefer: "resolution=ignore-duplicates,return=minimal",
-  });
+export async function getPartner(id) {
+  const rows = await request(`partners?select=id,name,type&id=eq.${encodeURIComponent(id)}`);
+  return rows[0] || null;
 }
 
-export async function addEvent(event) {
-  const rows = await request("events", { method: "POST", body: event, prefer: "return=representation" });
-  return Array.isArray(rows) ? rows[0] : rows;
+export function getIdentities() {
+  return request("lead_identities?select=kind,value,lead_phone&order=kind.desc,created_at.asc");
 }
 
-// The identity-stitching update: every anonymous event from this browser ID gets the lead's phone.
-// Kept as a plain description so the tests can check the table, filter and body.
-export function mergeRequest(visitorId, phone) {
-  return {
-    path: `events?visitor_id=eq.${encodeURIComponent(visitorId)}&lead_phone=is.null`,
-    method: "PATCH",
-    body: { lead_phone: phone },
-    prefer: "return=representation",
-  };
-}
-
-// Returns how many events were linked.
-export async function mergeVisitor(visitorId, phone) {
-  const { path, ...options } = mergeRequest(visitorId, phone);
-  const rows = await request(path, options);
-  return Array.isArray(rows) ? rows.length : 0;
+// The only write path: every lead and event goes through this database function (supabase/part1.sql).
+// Sending the same request_id again returns the first result and saves nothing new, so retries are safe.
+// A refusal comes back as HTTP 200 with ok: false; it is thrown here with its code.
+export async function intakeTouch(payload) {
+  const result = await request("rpc/intake_touch", { method: "POST", body: { payload }, prefer: "return=representation" });
+  if (!result || result.ok !== true) {
+    const error = new Error((result && result.error) || "The database did not accept this.");
+    error.code = result && result.code;
+    throw error;
+  }
+  return result;
 }
 
 // Events from this browser ID that are not linked to a lead yet, for the StayNear presenter view.

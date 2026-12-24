@@ -1,8 +1,6 @@
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createVisitorStore, VISITOR_ID_KEY, CONSENT_KEY } from "../demo-site/visitor.js";
-import { mergeRequest, mergeVisitor } from "../js/db.js";
-import { CONFIG } from "../js/config.js";
 import { countAnonymousVisitors, leadEvents } from "../js/visitors.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -81,42 +79,6 @@ describe("visitor ID", () => {
   });
 });
 
-describe("merge request", () => {
-  test("updates events, filtered by visitor_id and a null lead_phone, setting only lead_phone", () => {
-    const r = mergeRequest("0b7c4c1e-1111-4222-8333-444455556666", "+919812345678");
-    assert.equal(r.method, "PATCH");
-    assert.equal(r.path, "events?visitor_id=eq.0b7c4c1e-1111-4222-8333-444455556666&lead_phone=is.null");
-    assert.deepEqual(r.body, { lead_phone: "+919812345678" });
-  });
-
-  test("encodes the ID so it cannot add filters", () => {
-    assert.equal(mergeRequest("a&lead_phone=eq.x", "+1").path, "events?visitor_id=eq.a%26lead_phone%3Deq.x&lead_phone=is.null");
-  });
-
-  test("sends one PATCH to the events table with the publishable key in the apikey header only", async () => {
-    const calls = [];
-    const original = globalThis.fetch;
-    globalThis.fetch = async (url, options) => {
-      calls.push({ url, options });
-      return new Response(JSON.stringify([{ id: 1 }, { id: 2 }, { id: 3 }]), { status: 200 });
-    };
-    try {
-      const merged = await mergeVisitor("vid-1", "+919812345678");
-      assert.equal(merged, 3);
-    } finally {
-      globalThis.fetch = original;
-    }
-    assert.equal(calls.length, 1);
-    const [{ url, options }] = calls;
-    assert.equal(url, `${CONFIG.SUPABASE_URL}/rest/v1/events?visitor_id=eq.vid-1&lead_phone=is.null`);
-    assert.equal(options.method, "PATCH");
-    assert.deepEqual(JSON.parse(options.body), { lead_phone: "+919812345678" });
-    assert.equal(options.headers.apikey, CONFIG.SUPABASE_KEY);
-    assert.ok(CONFIG.SUPABASE_KEY.startsWith("sb_publishable_"));
-    assert.equal(options.headers.Authorization, undefined);
-  });
-});
-
 describe("tracker", () => {
   const local = fakeStorage();
   const session = fakeStorage();
@@ -128,7 +90,8 @@ describe("tracker", () => {
     originalFetch = globalThis.fetch;
     globalThis.fetch = async (url, options = {}) => {
       sent.push({ url: String(url), method: options.method || "GET", body: options.body ? JSON.parse(options.body) : null });
-      return new Response("[]", { status: 200 });
+      const reply = String(url).includes("/rpc/") ? { ok: true, lead_phone: null, merged_events: 0 } : [];
+      return new Response(JSON.stringify(reply), { status: 200 });
     };
     if (!tracker) {
       const win = new EventTarget();
@@ -160,16 +123,41 @@ describe("tracker", () => {
     assert.equal(sent.length, 0);
   });
 
-  test("accepted: anonymous events carry the visitor_id and a null lead_phone", async () => {
+  test("accepted: anonymous events carry the visitor_id and no phone", async () => {
     tracker.setConsent("accepted");
     const id = tracker.visitorId();
     await tracker.track("price_view", { property_id: "p2" });
     assert.equal(sent.length, 1);
-    assert.match(sent[0].url, /\/rest\/v1\/events$/);
+    assert.match(sent[0].url, /\/rest\/v1\/rpc\/intake_touch$/);
     assert.equal(sent[0].method, "POST");
-    assert.equal(sent[0].body.visitor_id, id);
-    assert.equal(sent[0].body.lead_phone, null);
-    assert.equal(sent[0].body.type, "price_view");
+    assert.equal(sent[0].body.payload.visitor_id, id);
+    assert.equal(sent[0].body.payload.phone, null);
+    assert.equal(sent[0].body.payload.type, "price_view");
+  });
+
+  test("the source is sent after accepting, and withheld after a decline", async () => {
+    tracker.setConsent("accepted");
+    await tracker.track("listing_view", { property_id: "p3" });
+    assert.equal(sent[0].body.payload.lead_source, "direct");
+
+    tracker.setConsent("declined");
+    assert.equal(local.getItem("staynear_source"), null);
+    sent.length = 0;
+    await tracker.signIn({ name: "Asha", phone: "+919812345678" });
+    const touch = sent.find(s => s.url.includes("/rpc/")).body.payload;
+    assert.equal(touch.phone, "+919812345678");
+    assert.equal(touch.visitor_id, null);
+    for (const key of ["lead_source", "partner_id", "referrer_phone", "utm"]) assert.equal(key in touch, false);
+  });
+
+  test("signing in links the browser ID to the lead in one call", async () => {
+    tracker.setConsent("accepted");
+    await tracker.signIn({ name: "Asha", phone: "+919812345678", email: "a@x.com" });
+    const touches = sent.filter(s => s.url.includes("/rpc/"));
+    assert.equal(touches.length, 1);
+    assert.equal(touches[0].body.payload.visitor_id, tracker.visitorId());
+    assert.equal(touches[0].body.payload.email, "a@x.com");
+    assert.equal(touches[0].body.payload.type, undefined, "a sign-in is not an event");
   });
 
   test("reset starts a fresh anonymous visitor", () => {

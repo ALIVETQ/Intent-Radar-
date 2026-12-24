@@ -1,3 +1,5 @@
+import { sourceLabel } from "./sources.js";
+
 export const BUCKETS = ["High", "Medium", "Potential", "Low"];
 export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -121,10 +123,13 @@ function createRow(key) {
   row.setAttribute("aria-haspopup", "dialog");
 
   const name = el("span", "name");
+  const source = el("span", "source-label");
   const sub = el("span", "sub");
+  const review = el("span", "review-tag", "Needs review");
+  review.hidden = true;
   const flags = el("span", "flags");
   const leadCell = el("div", "cell-lead");
-  leadCell.append(name, sub, flags);
+  leadCell.append(name, source, sub, review, flags);
 
   const bucket = el("span", "bucket-label");
   const score = el("span", "score num");
@@ -152,14 +157,14 @@ function createRow(key) {
   row.append(leadCell, intentCell, whyCell, stage, activity, owner, actionCell);
   return {
     row,
-    refs: { name, sub, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
+    refs: { name, source, sub, review, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
     sig: {},
     lit: 0,
   };
 }
 
 
-function updateRow(entry, { lead, result }, now, animate) {
+function updateRow(entry, { lead, result }, now, animate, partners) {
   const { row, refs, sig } = entry;
 
   if (sig.bucket !== result.bucket) {
@@ -169,6 +174,9 @@ function updateRow(entry, { lead, result }, now, animate) {
   }
 
   setText(refs.name, lead.name || lead.phone);
+  setText(refs.source, sourceLabel(lead, partners));
+  refs.review.hidden = !lead.needs_review;
+  refs.review.title = lead.review_reason || "";
   const sub = subLine(lead);
   setText(refs.sub, sub);
   if (refs.sub.title !== sub) refs.sub.title = sub;
@@ -202,7 +210,7 @@ function updateRow(entry, { lead, result }, now, animate) {
   setText(refs.actionTitle, result.nextAction.title);
   if (refs.actionTitle.title !== result.nextAction.title) refs.actionTitle.title = result.nextAction.title;
 
-  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}. Open details`;
+  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}${lead.needs_review ? ", needs review" : ""}. Open details`;
   if (row.getAttribute("aria-label") !== label) row.setAttribute("aria-label", label);
 }
 
@@ -269,7 +277,7 @@ export function createBoard(container) {
 
   return { render, signal };
 
-  function render(items, filter, now) {
+  function render(items, filter, now, partners) {
     const animate = rendered && !REDUCED;
     const keys = new Set(items.map(i => i.lead.phone));
     const added = [];
@@ -286,7 +294,7 @@ export function createBoard(container) {
         entries.set(key, entry);
         added.push(entry);
       }
-      updateRow(entry, item, now, animate);
+      updateRow(entry, item, now, animate, partners);
       const visible = filter === "All" || item.result.bucket === filter;
       if (entry.row.hidden === visible) entry.row.hidden = !visible;
     }

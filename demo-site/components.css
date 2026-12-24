@@ -727,6 +727,16 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   text-align: center;
 }
 
+.partner-banner {
+  margin: 0;
+  padding: 10px var(--gutter);
+  border-top: 1px solid var(--line);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
 .presenter {
   position: fixed;
   top: calc(var(--header-h) + 12px);

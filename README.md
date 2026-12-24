@@ -14,7 +14,7 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
  │ board / radar / drawer  ◀── scoring.js (pure, local)   │
  │        ▲                                               │
  │        │ GET leads + events every 4s                   │
- │        │ POST web events, PATCH stage                  │
+ │        │ POST rpc/intake_touch (every write)           │
  │        ▼                                               │
  │   ┌──────────┐                                         │
  │   │ Supabase │ ◀──────────────────────────────┐        │
@@ -42,6 +42,19 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
 | No activity for 21 days or more | −10 |
 
 Each message signal counts once per lead, from the newest message that has it, so repeating a message adds nothing, and the newest move-in statement replaces older ones. `score = clamp(behaviour × multiplier + stage points − quiet penalty, 0, 100)`. Buckets: High 70+, Medium 40–69, Potential 15–39, Low below 15. Three overrides set the bucket, in this order. A lead who booked elsewhere or is not interested is Low with a score of 0, until a later message asks about housing again ("reopened"; a plain "hello" does not count). A lead who asked about housing in the last 7 days and has 14 days or fewer left before moving in is High ("urgent move-in"). A lead at deposit paid or visa granted who asked about housing in the last 30 days is High. Leads with equal scores are ordered by last activity, then name. The full rulebook is in `ARCHITECTURE.md` section 7 and `js/scoring.js`.
+
+## Clean intake (Part 1)
+
+Every lead and event is saved by one Postgres function, `intake_touch`, defined in `supabase/part1.sql`. Run that file once in the Supabase SQL Editor before deploying this version: without it nothing can be saved.
+
+- **One student, one lead.** A touch matches a lead by phone, then by email. A partner's own phone or email never matches. If the phone and email belong to two different leads, the phone wins and the lead is tagged "Needs review".
+- **Source.** `lead_source` is where the student came from (search, paid, counsellor, platform, referral, ambassador, direct, unknown). The first known one is kept; `latest_source` follows every touch that has a source. `events.source` is still the medium: web, whatsapp or call.
+- **No double saves.** Each action has one `request_id`. Sending it again returns the first result.
+- **Raw log.** Every request is kept in `intake_raw` with its status and any error.
+
+The new tables (`partners`, `lead_identities`, `intake_raw`) have the same open row-level security as the rest. **Anyone with the page can read and change them, including partner contacts and raw messages. Use fake data only.**
+
+The n8n workflow is [n8n/intent-radar-intake.json](n8n/intent-radar-intake.json). It calls the same function with the page's `request_id`, so a slow run never saves a message twice. Import steps are in [n8n/README.md](n8n/README.md).
 
 ## What I would build next
 
@@ -95,13 +108,22 @@ node --test
 - `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
+- `test/intake.test.mjs` covers source detection, consent, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
+- `test/intake.db.test.mjs` runs `supabase/part1.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
+
+```
+npm install --no-save --no-package-lock embedded-postgres@17.12.0-beta.19 pg
+node --test test/intake.db.test.mjs
+```
+
 ## Simulating signals
 
 The console at the bottom of the page (click it or press **S**) is where the presenter plays the student.
 
 1. Pick a lead, or "New number…" to create one (name plus a phone like `+919812345678`).
-2. Choose WhatsApp, Call note or Web. For messages, type one or use a "Try:" sample, then press Send (or Enter).
-3. The read-out shows what was understood. The lead's row pings, its score counts to the new value, it moves if its bucket changes, and a toast appears top-right. Click the toast to open the lead.
+2. Optionally set where they came from and a partner (a partner decides the source).
+3. Choose WhatsApp, Call note or Web. For messages, type one or use a "Try:" sample, then press Send (or Enter).
+4. The read-out shows what was understood. The lead's row pings, its score counts to the new value, it moves if its bucket changes, and a toast appears top-right. Click the toast to open the lead.
 
 Messages are read by Gemini through n8n (see Live extraction below). If n8n is unavailable, the page reads them with its built-in keyword rules instead.
 
@@ -115,7 +137,7 @@ WhatsApp messages and call notes are read by Gemini through an n8n workflow. `N8
 - If the webhook fails, answers `ok: false`, or takes more than 10 seconds, the page reads the message with its local keyword rules (`js/signal.js`) and writes the event itself. The read-out says `READ BY: LOCAL RULES (webhook unavailable)`.
 - Set `N8N_WEBHOOK_URL` to `""` to use the local rules only.
 
-Gemini usually answers in 4 to 7 seconds, so the Send button shows "Sending…" for that long. The workflow is described in [n8n/README.md](n8n/README.md), and its export goes there as `intent-radar-intake.json`. No secret keys are stored in this repository: the Gemini key lives in n8n, and Supabase is reached with the publishable key only.
+Gemini usually answers in 4 to 7 seconds, so the Send button shows "Sending…" for that long. The workflow is described in [n8n/README.md](n8n/README.md), and its export is `n8n/intent-radar-intake.json`. No secret keys are stored in this repository: the Gemini key lives in n8n, and Supabase is reached with the publishable key only.
 
 ## Reset demo data
 
@@ -133,8 +155,9 @@ Click any row on the board, or focus it and press Enter, to open that lead's det
 
 **How it connects.**
 
-- **Sign-in** (name and an international phone number, checked with the same `PHONE_PATTERN` as the board) creates the lead if the phone is new: `crm_stage` "new", owner picked by the board's round-robin `nextOwner`. An existing phone is left alone.
-- **Tracking.** Until someone signs in nothing is sent, and a banner asks them to sign in. After that `demo-site/tracker.js` writes one `events` row per action: source `web`, the visitor's phone, one of `listing_view`, `room_saved`, `price_view`, `enquiry_started`, and the text "Tracked from demo site: <property>". Each type is sent at most once per property per browser session, a repeat within 500 ms is ignored, and saving only counts when a room is turned on. A failed write is retried once after 2 seconds; if that fails too, a small note appears and the site keeps working. The next visit tries again.
+- **Sign-in** (name, an international phone number and an optional email) finds or creates the lead through `intake_touch`. A new lead gets `crm_stage` "new" and an owner from the board's round-robin `nextOwner`.
+- **Tracking** starts only after the visitor accepts. Until sign-in, events carry an anonymous browser ID and no phone; signing in links them to the lead. Each of `listing_view`, `room_saved`, `price_view` and `enquiry_started` is sent at most once per property per browser session. A failed write is retried once after 2 seconds with the same `request_id`.
+- **Source.** `?partner=<id>`, `?ref=<phone>` and `utm_*` are read from the URL. A known partner gives its type, `ref` gives referral, `utm_medium` `cpc` or `paid` gives paid, a search engine referrer gives search, and anything else is direct. The first touch is saved in the browser only after the visitor accepts; before that it is in memory and is carried along by links on the site. After a decline it is neither stored nor sent. Try `demo-site/?partner=lantern-advisors`.
 - **Enquiries** go through `sendMessage` from `js/signal.js` as a WhatsApp message, so Gemini reads them through n8n (or the local rules if n8n is down). The thank-you screen says which reader it was.
 - **Presenter view.** Press **D** on any page. A panel marked "Presenter view, not shown to students" shows the signed-in visitor's live score, bucket, flags, reasons and next best action. It runs `scoreLead` from `js/scoring.js` unchanged and refreshes every 4 seconds. "Reset demo visitor" in the panel signs out and clears everything StayNear stored, so the demo can start again.
 

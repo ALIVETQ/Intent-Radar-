@@ -1,5 +1,6 @@
 import { REDUCED, el, setText } from "./ui.js";
 import { validateNewLead } from "./signal.js";
+import { SOURCE_NAMES } from "./sources.js";
 
 const NEW_LEAD = "__new__";
 const SAMPLES = [
@@ -25,6 +26,9 @@ export function createPanel({ onMessage, onWeb }) {
   const newBox = $("c-new");
   const name = $("c-name");
   const phone = $("c-phone");
+  const email = $("c-email");
+  const cameFrom = $("c-source");
+  const partner = $("c-partner");
   const text = $("c-text");
   const count = $("c-count");
   const send = $("c-send");
@@ -33,7 +37,7 @@ export function createPanel({ onMessage, onWeb }) {
   const readBy = $("c-readby");
   const lines = $("c-fields");
   const status = $("c-status");
-  const errors = { name: $("c-name-error"), phone: $("c-phone-error"), text: $("c-text-error") };
+  const errors = { name: $("c-name-error"), phone: $("c-phone-error"), email: $("c-email-error"), text: $("c-text-error") };
   const options = form.querySelectorAll(".segment-option");
   const webButtons = form.querySelectorAll(".web-action");
 
@@ -53,7 +57,7 @@ export function createPanel({ onMessage, onWeb }) {
     const node = errors[key];
     setText(node, message || "");
     node.hidden = !message;
-    const field = { name, phone, text }[key];
+    const field = { name, phone, email, text }[key];
     if (message) field.setAttribute("aria-invalid", "true"); else field.removeAttribute("aria-invalid");
   }
 
@@ -76,16 +80,25 @@ export function createPanel({ onMessage, onWeb }) {
     setText(count, `${text.value.length}/${MAX_CHARS}`);
   }
 
+  // A partner decides the source, so its type is shown and the source picker is locked.
+  function syncOrigin() {
+    const type = partner.selectedOptions[0]?.dataset.type;
+    if (type) cameFrom.value = type;
+    cameFrom.disabled = Boolean(type);
+  }
+
+  function origin() {
+    return { lead_source: cameFrom.value, partner_id: partner.value || null };
+  }
+
   function target() {
     if (lead.value !== NEW_LEAD) {
-      const option = lead.selectedOptions[0];
-      return { phone: lead.value, name: option ? option.textContent : "", isNew: false };
+      return { phone: lead.value, isNew: false, origin: origin() };
     }
-    const problems = validateNewLead(name.value, phone.value);
-    showError("name", problems.name);
-    showError("phone", problems.phone);
-    if (problems.name || problems.phone) return null;
-    return { phone: phone.value.trim(), name: name.value.trim(), isNew: true };
+    const problems = validateNewLead(name.value, phone.value, email.value);
+    for (const key of ["name", "phone", "email"]) showError(key, problems[key]);
+    if (Object.keys(problems).length) return null;
+    return { phone: phone.value.trim(), name: name.value.trim(), email: email.value.trim(), isNew: true, origin: origin() };
   }
 
   function clearReadout(message, isError = false) {
@@ -106,15 +119,17 @@ export function createPanel({ onMessage, onWeb }) {
     }
   }
 
-  function afterNewLead(who) {
+  // leadPhone can differ from the typed phone when the email matched an existing lead.
+  function afterNewLead(who, leadPhone) {
     if (!who.isNew) return;
     name.value = "";
     phone.value = "";
-    if ([...lead.options].some(o => o.value === who.phone)) {
-      lead.value = who.phone;
+    email.value = "";
+    if ([...lead.options].some(o => o.value === leadPhone)) {
+      lead.value = leadPhone;
       newBox.hidden = true;
     } else {
-      pendingSelect = who.phone;
+      pendingSelect = leadPhone;
     }
   }
 
@@ -132,7 +147,7 @@ export function createPanel({ onMessage, onWeb }) {
       if (result.error) { clearReadout(result.error, true); return; }
       text.value = "";
       updateCount();
-      afterNewLead(who);
+      afterNewLead(who, result.leadPhone);
       showReadout(result);
     });
   });
@@ -143,7 +158,7 @@ export function createPanel({ onMessage, onWeb }) {
     run(async () => {
       const result = await onWeb({ ...who, type: button.dataset.web, label: button.textContent });
       if (result.error) { clearReadout(result.error, true); return; }
-      afterNewLead(who);
+      afterNewLead(who, result.leadPhone);
       clearReadout(`Wrote a web event: ${button.textContent.toLowerCase()}.`);
     });
   }));
@@ -190,6 +205,7 @@ export function createPanel({ onMessage, onWeb }) {
     newBox.hidden = lead.value !== NEW_LEAD;
     showError("name", "");
     showError("phone", "");
+    showError("email", "");
     if (lead.value === NEW_LEAD) name.focus();
   });
 
@@ -231,13 +247,31 @@ export function createPanel({ onMessage, onWeb }) {
     newBox.hidden = lead.value !== NEW_LEAD;
   }
 
+  function syncPartners(partners) {
+    const current = partner.value;
+    partner.replaceChildren(new Option("No partner", ""), ...partners.map(p => {
+      const option = new Option(p.name, p.id);
+      option.dataset.type = p.type;
+      return option;
+    }));
+    partner.value = partners.some(p => p.id === current) ? current : "";
+    syncOrigin();
+  }
+
   function selectLead(phoneNumber) {
     if (busy || lead.value === NEW_LEAD) return;
     if ([...lead.options].some(o => o.value === phoneNumber)) lead.value = phoneNumber;
   }
 
+  cameFrom.replaceChildren(...Object.entries(SOURCE_NAMES).map(([value, label]) => new Option(label, value)));
+  cameFrom.value = "unknown";
+  partner.addEventListener("change", () => {
+    if (!partner.value) cameFrom.value = "unknown";
+    syncOrigin();
+  });
+  syncPartners([]);
   setSource("whatsapp");
   updateCount();
   clearReadout("Send a message to see what the reader understood.");
-  return { syncLeads, selectLead };
+  return { syncLeads, syncPartners, selectLead };
 }

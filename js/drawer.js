@@ -2,6 +2,7 @@ import {
   REDUCED, STAGE_NAMES, el, setText, tween, relativeTime, formatPoints, subLine,
   createTicks, litTicks, setTicks, lightTicks,
 } from "./ui.js";
+import { originRows } from "./sources.js";
 
 const STAGES = ["new", "applied", "offer", "deposit_paid", "visa_granted"];
 const PHASES = {
@@ -95,6 +96,7 @@ export function createDrawer({ onClose, onStage }) {
     breakdown: $("d-breakdown"), total: $("d-total"), totalNote: $("d-total-note"),
     fieldsSource: $("d-fields-source"), fields: $("d-fields"),
     timeline: $("d-timeline"),
+    origin: $("d-origin"), review: $("d-review"), reviewReason: $("d-review-reason"),
   };
   const { wrap: tickWrap, ticks } = createTicks();
   $("d-ticks").append(tickWrap);
@@ -115,7 +117,7 @@ export function createDrawer({ onClose, onStage }) {
 
   const state = { key: null, lit: 0, message: null, closeTimer: null, copyTimer: null, growTimer: null, drawTimer: null };
 
-  function patch({ lead, result }, events, now, opening) {
+  function patch({ lead, result, partners, identities }, events, now, opening) {
     if (drawer.dataset.bucket !== result.bucket) drawer.dataset.bucket = result.bucket;
 
     setText(refs.name, lead.name || lead.phone);
@@ -162,6 +164,9 @@ export function createDrawer({ onClose, onStage }) {
       if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
     });
 
+    refs.review.hidden = !lead.needs_review;
+    setText(refs.reviewReason, lead.review_reason || "No reason was recorded.");
+    patchList(refs.origin, originRows(lead, partners, identities));
     patchBreakdown(result, opening);
     patchFields(events, now);
     patchTimeline(events, now, opening);
@@ -226,10 +231,14 @@ export function createDrawer({ onClose, onStage }) {
     const rows = FIELD_ORDER
       .filter(([key]) => fields[key] !== null && fields[key] !== undefined && fields[key] !== "")
       .map(([key, label]) => ({ key, label, value: formatField(key, fields[key]) }));
+    patchList(refs.fields, rows);
+  }
 
+  // Updates a dl in place, so polling never flashes it.
+  function patchList(list, rows) {
     const existing = new Map();
-    for (let i = 0; i < refs.fields.children.length; i += 2) {
-      existing.set(refs.fields.children[i].dataset.key, [refs.fields.children[i], refs.fields.children[i + 1]]);
+    for (let i = 0; i < list.children.length; i += 2) {
+      existing.set(list.children[i].dataset.key, [list.children[i], list.children[i + 1]]);
     }
     rows.forEach((row, index) => {
       let pair = existing.get(row.key);
@@ -239,10 +248,10 @@ export function createDrawer({ onClose, onStage }) {
         pair[0].dataset.key = row.key;
       }
       setText(pair[1], row.value);
-      const at = refs.fields.children[index * 2];
+      const at = list.children[index * 2];
       if (at !== pair[0]) {
-        refs.fields.insertBefore(pair[0], at || null);
-        refs.fields.insertBefore(pair[1], pair[0].nextSibling);
+        list.insertBefore(pair[0], at || null);
+        list.insertBefore(pair[1], pair[0].nextSibling);
       }
     });
     existing.forEach(([dt, dd]) => { dt.remove(); dd.remove(); });

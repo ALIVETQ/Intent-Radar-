@@ -1,0 +1,325 @@
+{
+  "name": "Intent Radar",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intent-radar-intake",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        -80
+      ],
+      "id": "2ea28c2c-1948-4c78-a74b-89ea6e3f6f20",
+      "name": "Webhook",
+      "webhookId": "ff6adc9b-00c9-434a-bb4c-876a8d7a0764"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ppfixzlzegxlcvtmemet.supabase.co/rest/v1/intake_raw?on_conflict=request_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable__GLYAa93OPV2xz8h82VD1g_dqqSZXci"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=ignore-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ request_id: $json.body.request_id, payload: $json.body }) }}",
+        "options": {}
+      },
+      "id": "9a9652ab-2e05-4c36-b53a-94aa1f0d2a37",
+      "name": "Save raw",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -16,
+        -80
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You read one message from a prospective student of a UK student-housing marketplace. Extract facts and reply with JSON only. No prose, no code fences.\n\nAlways include all ten keys:\nasked_housing: true if they ask about rooms, accommodation, prices or availability, else false\nmove_in_days: integer days until they need to move in, or null\nuniversity: string or null\ncity: string or null\nbudget_gbp: number, MONTHLY budget in GBP (weekly x 4.33, rounded to nearest 5), or null\nparent: true if a parent or family member is involved in the decision, else false\nobjection: short phrase if they object (price, distance...), else null\nstatus: \"active\", \"booked_elsewhere\" or \"not_interested\"\nintake: like \"Sep 2027\", or null\nvisa_status: \"granted\", \"applied\", or null\n\nDo not guess. If it is not stated, use null or false.\nToday's date: {{ $now.format('yyyy-MM-dd') }}\n\nMessage: {{ $('Webhook').first().json.body.text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        -80
+      ],
+      "id": "60758595-4b84-4ae9-a0c6-34df547f9c5e",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IefJXRJo4hlK3cvQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $('Webhook').first().json.body || {};\nconst g = $input.first()?.json || {};\n\n// pull Gemini's text out, whatever shape the node returns\nconst raw = g.content?.parts?.[0]?.text\n  ?? g.candidates?.[0]?.content?.parts?.[0]?.text\n  ?? g.text ?? g.output ?? g;\nlet p = raw;\nif (typeof raw === 'string') {\n  try { p = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch (e) { p = null; }\n}\n// If Gemini failed, the fields stay empty and the message is still saved.\nconst read = Boolean(p) && typeof p === 'object' && 'asked_housing' in p;\n\nconst bool = v => v === true || v === 'true';\nconst num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? null : Math.round(Number(v));\nconst str = v => (typeof v === 'string' && v.trim() && v.trim().toLowerCase() !== 'null') ? v.trim() : null;\n\nconst fields = read ? {\n  asked_housing: bool(p.asked_housing),\n  move_in_days: num(p.move_in_days),\n  university: str(p.university),\n  city: str(p.city),\n  budget_gbp: num(p.budget_gbp),\n  parent: bool(p.parent),\n  objection: str(p.objection),\n  status: ['active', 'booked_elsewhere', 'not_interested'].includes(p.status) ? p.status : 'active',\n  intake: str(p.intake),\n  visa_status: ['granted', 'applied'].includes(p.visa_status) ? p.visa_status : null,\n} : {};\n\nconst text = String(body.text || '').slice(0, 500);\nif (!text) throw new Error('Empty message');\n\nconst source = String(body.source || '').toLowerCase().includes('call') ? 'call' : 'whatsapp';\nconst owners = ['Riya', 'Kabir'];\nconst digits = String(body.phone || '').replace(/\\D/g, '');\nconst owner = str(body.owner) || owners[digits.split('').reduce((a, c) => a + Number(c), 0) % owners.length];\n\n// ...body passes request_id, contacts, lead_source, partner_id, referrer_phone and utm through unchanged.\nreturn [{ json: {\n  read,\n  payload: { ...body, owner, source, type: source === 'call' ? 'call_note' : 'message', text, fields },\n}}];"
+      },
+      "id": "6c2eb012-050a-4d89-8aa6-0746af2c09ff",
+      "name": "Build payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ppfixzlzegxlcvtmemet.supabase.co/rest/v1/rpc/intake_touch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable__GLYAa93OPV2xz8h82VD1g_dqqSZXci"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ payload: $json.payload }) }}",
+        "options": {}
+      },
+      "id": "b83556a3-d067-4271-925d-3925861a6020",
+      "name": "Call intake_touch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        -80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ...$json, read: $('Build payload').first().json.read, fields: $('Build payload').first().json.payload.fields }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "c29abb67-0bef-4946-bead-bce804a0a177",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://ppfixzlzegxlcvtmemet.supabase.co/rest/v1/intake_raw?status=eq.received&request_id=eq.{{ encodeURIComponent($('Webhook').first().json.body.request_id) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "sb_publishable__GLYAa93OPV2xz8h82VD1g_dqqSZXci"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: 'failed', error: 'n8n could not call intake_touch' }) }}",
+        "options": {}
+      },
+      "id": "5d0c1a52-7b0e-4c3b-9a55-0f5a6f0e7c11",
+      "name": "Mark raw failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        80
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8e2f7d34-1c69-4f0a-8b1d-2a9d3c4e5f60",
+      "name": "Respond error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Save raw",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save raw": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Build payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build payload": {
+      "main": [
+        [
+          {
+            "node": "Call intake_touch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call intake_touch": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark raw failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark raw failed": {
+      "main": [
+        [
+          {
+            "node": "Respond error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "body": {
+            "phone": "+919800000001",
+            "name": "Aarav Nair",
+            "source": "whatsapp",
+            "text": "Is the room still available? I need to move in within 3 weeks, my visa just got approved."
+          }
+        }
+      }
+    ]
+  },
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "active": true
+}

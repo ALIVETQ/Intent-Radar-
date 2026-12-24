@@ -61,17 +61,19 @@ function currentStatus(lead, messageId) {
   return hasNewMessage(lead, messageId) ? null : lead.queue_status || null;
 }
 
-const OUTCOMES = { booked: "Booked", lost: "Lost" };
+const OUTCOMES = {
+  booked: { tag: "Booked", title: "Booked, no call needed", detail: "They booked a room with you." },
+  lost: { tag: "Lost", title: "Lost, no call needed", detail: "They come back to the queue if they write again." },
+};
 
 // Adds the "Booked" or "Lost" tag for the board and drawer. The score and bucket stay as they are.
 export function withOutcome(lead, result, events) {
   const outcome = OUTCOMES[currentStatus(lead, newestMessageId(events))];
   if (!outcome) return result;
-  if (outcome === "Lost") return { ...result, outcome };
   return {
     ...result,
-    outcome,
-    nextAction: { title: "Booked, no call needed", detail: "They booked a room with you.", suggestedMessage: null },
+    outcome: outcome.tag,
+    nextAction: { title: outcome.title, detail: outcome.detail, suggestedMessage: null },
   };
 }
 

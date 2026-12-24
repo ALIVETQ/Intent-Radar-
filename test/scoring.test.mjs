@@ -247,7 +247,7 @@ describe("next best action", () => {
     const r = score("visa_granted", [msg({ asked_housing: true })]);
     assert.equal(r.nextAction.title, "Call within 15 minutes");
     assert.equal(r.nextAction.suggestedMessage,
-      "Hi Karan, congratulations on your visa! I have rooms near University of Westminster available for Jan 2027. Can I call you in the next hour?");
+      "Hi Karan, congratulations on your visa! I have rooms near University of Westminster available for Jan 2027. Can I call you in the next 15 minutes?");
     assert.match(score("deposit_paid", [msg({ asked_housing: true })]).nextAction.suggestedMessage, /congratulations on your deposit!/);
   });
   test("Medium: send shortlist", () => {

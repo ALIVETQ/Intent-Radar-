@@ -1,4 +1,4 @@
-// Runs supabase/schema.sql, part1.sql, queue.sql and queue2.sql on a throwaway local Postgres. It never contacts Supabase.
+// Runs supabase/schema.sql, part1.sql, queue.sql, queue2.sql and demo-reset.sql on a throwaway local Postgres. It never contacts Supabase.
 // Skipped unless embedded-postgres and pg are installed (see README). INTAKE_DB_MODULES can point to a folder that has them.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { EXPECTED, readDemo } from "../supabase/demo-expected.js";
 
 async function load(name) {
   try {
@@ -457,6 +458,43 @@ describe("intake_touch on a local database", { skip }, () => {
       assert.equal(late.ok, true);
       assert.equal((await step(phone, "change_time", { due_at: inHours(-1) })).code, "invalid_time");
       assert.equal((await queue(phone))[1], 60);
+    });
+  });
+
+  // Last, because it clears everything the tests above saved.
+  describe("supabase/demo-reset.sql", () => {
+    const all = async table => (await page.query(`select * from ${table} order by 1`)).rows;
+    const demo = async () => [await all("leads"), (await page.query("select * from events order by created_at, id")).rows,
+      (await page.query("select * from call_results order by id desc")).rows];
+
+    test("it leaves exactly the demo data, however often it runs, and keeps the partners", async () => {
+      const partners = await all("partners");
+      await touch({ ...WHATSAPP, phone: "+919800000001", text: "changed during a demo" });
+      for (let run = 0; run < 2; run++) {
+        const last = (await admin.query(sqlFile("demo-reset.sql"))).at(-1).rows[0];
+        assert.deepEqual(last, { leads: "15", events: "69", bookings: "3" });
+        assert.deepEqual(readDemo(...await demo()).summary, EXPECTED);
+      }
+      assert.deepEqual(await all("partners"), partners);
+      assert.equal(await count("intake_raw"), 0);
+      assert.equal(await count("leads where (partner_id is not null) <> (lead_source in ('counsellor', 'platform'))"), 0);
+      assert.equal(await count("events where created_at > now()"), 0);
+      assert.equal(await count("call_results where created_at > now()"), 0);
+    });
+
+    test("a new message still finds its demo lead and moves it to To call", async () => {
+      const r = await touch({ ...WHATSAPP, phone: "+919800000006" });
+      assert.deepEqual([r.lead_phone, r.is_new], ["+919800000006", false]);
+      const { summary } = readDemo(...await demo());
+      assert.ok(summary.tabs.Riya.to_call.includes("Sneha Kulkarni"));
+    });
+
+    test("if anything is off, nothing changes", async () => {
+      const before = JSON.stringify(await demo());
+      const broken = sqlFile("demo-reset.sql").replace("<> 69", "<> 70");
+      await assert.rejects(admin.query(broken), /nothing was changed/);
+      await admin.query("rollback");
+      assert.equal(JSON.stringify(await demo()), before);
     });
   });
 });

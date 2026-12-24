@@ -70,7 +70,7 @@ The third view, "My queue", shows one agent's leads (Riya or Kabir) in six tabs:
 - **New messages.** A message from the student moves the lead to To call from any tab except Booked, where it gets a "New message" tag.
 - **Mistakes.** Undo shows for 10 seconds after a save and restores the lead exactly. "Move back to To call" does it later. Both add a step to the timeline and delete nothing; the cancelled result stops counting in the team results.
 - **Saving.** One function, `queue_step`, saves each step with its lead update. Results are kept in `call_results`, apart from the events, so they never change the score.
-- **On the board and in the drawer.** A Booked lead has a "Booked" tag and the next action "Booked, no call needed"; a Lost lead has a "Lost" tag. Both go away when the student writes again.
+- **On the board and in the drawer.** A Booked lead has a "Booked" tag and the next action "Booked, no call needed"; a Lost lead has a "Lost" tag and "Lost, no call needed". Both go away when the student writes again.
 - **Team results.** Average time from the student's message to the first Connected, No answer or Booked, plus overdue and booked counts for both agents.
 
 All these time limits are in `js/times.js`. `call_results` has the same open row-level security as the other tables: **fake data only**.
@@ -125,11 +125,11 @@ node --test
 ```
 
 - `test/scoring.test.mjs` covers every rule with hand-made events on fixed dates.
-- `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
+- `test/scoring.real-data.test.mjs` reads the live data and checks that it matches a fresh demo reset: scores, buckets, sources, queue tabs and team results (`supabase/demo-expected.js`). It fails once the data has been changed, so run `supabase/demo-reset.sql` first. If Supabase cannot be reached, this test is skipped.
 
 - `test/intake.test.mjs` covers source names, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
 - `test/queue.test.mjs` covers the queue: every move between tabs, the timers, the order and the team results.
-- `test/intake.db.test.mjs` runs `supabase/part1.sql`, `queue.sql` and `queue2.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
+- `test/intake.db.test.mjs` runs `supabase/part1.sql`, `queue.sql`, `queue2.sql` and `demo-reset.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
 
 ```
 npm install --no-save --no-package-lock embedded-postgres@17.12.0-beta.19 pg
@@ -161,7 +161,9 @@ Gemini usually answers in 4 to 7 seconds, so the Send button shows "Sending…" 
 
 ## Reset demo data
 
-Every send and every stage click writes real rows to Supabase. To go back to the original 15 leads and 69 events, open the Supabase dashboard, go to **SQL Editor**, paste the contents of `supabase/seed.sql`, and run it. (That file is not in the repo yet: add the original `intent-radar-seed.sql` there as `supabase/seed.sql`.) The real-data test (`node --test`) expects the seed state, so reset before running it after a demo.
+Every send and every stage click writes real rows to Supabase. Before each demo, paste `supabase/demo-reset.sql` into the Supabase **SQL Editor** and run it. **It deletes every lead, event, saved intake and call result**, keeps the partners, and puts back the 15 original leads and their 69 events with dates counted back from now. It also adds sources and past call results: 5 High, 4 Medium, 2 Potential and 4 Low leads, 3 bookings, and at least one lead in every queue tab.
+
+Start within an hour and a half: that is when the first timer (Ananya Rao, No answer) reaches zero.
 
 ## Linking to a lead
 

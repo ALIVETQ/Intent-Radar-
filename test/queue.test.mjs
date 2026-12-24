@@ -235,7 +235,7 @@ describe("results and corrections", () => {
       return [tagged.outcome, tagged.nextAction.title];
     };
     assert.deepEqual(shown("booked", [first]), ["Booked", "Booked, no call needed"]);
-    assert.deepEqual(shown("lost", [first]), ["Lost", "Call within 15 minutes"]);
+    assert.deepEqual(shown("lost", [first]), ["Lost", "Lost, no call needed"]);
     for (const status of ["booked", "lost"]) assert.deepEqual(shown(status, [first, again]), [undefined, "Call within 15 minutes"]);
     for (const status of ["connected", "no_answer", "call_later", null]) assert.equal(shown(status, [first])[0], undefined);
   });

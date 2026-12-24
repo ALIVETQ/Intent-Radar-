@@ -121,7 +121,7 @@ function nextBestAction(lead, bucket, flags) {
     return {
       title: `Call within ${TIMES.firstCallMinutes} minutes`,
       detail: "Strong, recent buying signals. Call before they book somewhere else.",
-      suggestedMessage: `${opener} I have rooms near ${university} available ${intake}. Can I call you in the next hour?`,
+      suggestedMessage: `${opener} I have rooms near ${university} available ${intake}. Can I call you in the next ${TIMES.firstCallMinutes} minutes?`,
     };
   }
   if (bucket === "Medium" && RULES.callTodaySources.includes(sourceOf(lead))) {

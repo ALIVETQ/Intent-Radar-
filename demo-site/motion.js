@@ -101,14 +101,39 @@ function setupPausing(hero) {
   new IntersectionObserver(([entry]) => hero.classList.toggle("is-offscreen", !entry.isIntersecting)).observe(hero);
 }
 
-// The map under the search box starts flat, then folds shut once after the scene has risen into view.
-function setupNearScene() {
+// The street under the search box: the student leaves their room, walks to campus, goes in, and sets off again.
+// The trip time comes from the distance, so the walking speed always matches the steps and the feet do not slide.
+const WALK = { stride: 0.63, step: 620 };
+const WAIT = { room: 1300, there: 3200 };
+
+function setupStreet() {
   if (reduce.matches) return;
-  const scene = document.querySelector(".near-scene");
-  scene.classList.add("is-far");
-  Promise.allSettled(scene.getAnimations().map(a => a.finished)).then(() => {
-    setTimeout(() => scene.classList.remove("is-far"), 700);
+  const street = document.getElementById("street");
+  const walker = street.querySelector(".walker");
+
+  const measure = () => {
+    const room = document.getElementById("street-room").getBoundingClientRect();
+    const campus = document.getElementById("street-campus").getBoundingClientRect();
+    const half = walker.offsetWidth / 2;
+    const from = room.left + room.width * 0.7 - half;
+    const to = campus.left + campus.width / 2 - half;
+    const trip = (to - from) / (walker.offsetHeight * WALK.stride) * WALK.step;
+    street.style.setProperty("--from", `${from.toFixed(1)}px`);
+    street.style.setProperty("--to", `${to.toFixed(1)}px`);
+    street.style.setProperty("--trip", `${Math.round(trip)}ms`);
+  };
+  const go = (step, next, wait) => {
+    street.dataset.step = step;
+    if (next) setTimeout(next, wait);
+  };
+  const start = () => go("room", () => go("walk"), WAIT.room);
+
+  measure();
+  new ResizeObserver(measure).observe(street);
+  walker.addEventListener("animationend", event => {
+    if (event.animationName === "street-walk") go("there", start, WAIT.there);
   });
+  start();
 }
 
 export function setupMotion() {
@@ -116,7 +141,7 @@ export function setupMotion() {
   const sky = document.getElementById("hero-sky");
   setupReveal();
   setupCountUp();
-  setupNearScene();
+  setupStreet();
   setupPausing(hero);
   setupParallax(hero, sky);
   reduce.addEventListener("change", () => { if (reduce.matches) revealAll(); });

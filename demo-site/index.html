@@ -40,29 +40,54 @@
           <button class="button button-primary" type="submit">Search homes</button>
         </form>
         <p class="search-message" id="search-message" role="status"></p>
-        <div class="near-scene rise" style="--i:8" role="img" aria-label="Illustration: a city map folds up, so 45 minutes by bus between home and campus becomes 6 minutes on foot">
-          <svg class="near-defs" aria-hidden="true" focusable="false"><defs><g id="near-map">
-            <rect width="464" height="56" fill="var(--bg-2)" />
-            <path d="M0 14 H464 M0 44 H464 M34 0 V56 M92 0 V56 M150 0 V56 M262 0 V56 M320 0 V56 M378 0 V56 M436 0 V56" stroke="var(--art-street)" stroke-width="4" fill="none" />
-            <path d="M42 20 H84 V38 H42Z M100 20 H142 V38 H100Z M270 20 H312 V38 H270Z M386 20 H428 V38 H386Z" fill="var(--art-block)" opacity=".55" />
-            <path d="M328 20 H370 V38 H328Z" fill="var(--art-leaf)" opacity=".4" />
-            <path d="M188 -4 C170 18 226 36 204 60" stroke="var(--art-river)" stroke-width="20" fill="none" />
-            <path d="M0 44 H92 V14 H262 V44 H378 V14 H464" stroke="var(--accent)" stroke-width="4" stroke-linejoin="round" fill="none" />
-            <path d="M0 1 H464 M0 55 H464" stroke="var(--ink)" stroke-width="2" fill="none" />
-          </g></defs></svg>
-          <div class="near-stage" aria-hidden="true">
-            <span class="near-chip label"><span class="near-roll"><span class="near-mins"><b>45</b><b>38</b><b>30</b><b>22</b><b>14</b><b>6</b></span></span> min <span class="near-roll near-roll-mode"><span class="near-mode"><b>by bus</b><b>on foot</b></span></span></span>
-            <span class="near-pleat" style="--p:0"><svg viewBox="0 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:1"><svg viewBox="58 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:2"><svg viewBox="116 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:3"><svg viewBox="174 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:4"><svg viewBox="232 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:5"><svg viewBox="290 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:6"><svg viewBox="348 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <span class="near-pleat" style="--p:7"><svg viewBox="406 0 58 56" preserveAspectRatio="none"><use href="#near-map" /></svg></span>
-            <svg class="near-end near-home" viewBox="0 0 48 52"><path d="M6 50 V22 L24 6 L42 22 V50Z" /><path d="M19 50 V34 H29 V50" class="near-light" /></svg>
-            <svg class="near-end near-campus" viewBox="0 0 60 52"><path d="M10 24 H50 V46 H10Z" /><path d="M16 46 V28 H22 V46 M27 46 V28 H33 V46 M38 46 V28 H44 V46" class="near-light" /><path d="M4 24 L30 6 L56 24Z M4 46 H56 V50 H4Z" /></svg>
+      </div>
+      <div class="street rise" style="--i:8" id="street" role="img" aria-label="Illustration: a student walks from their room to the university, about 6 minutes away">
+        <div aria-hidden="true">
+          <svg class="building room" id="street-room" viewBox="0 0 208 176">
+            <path class="wall" d="M14 176 V64 H186 V176Z" />
+            <path class="line" d="M14 176 V64 H186 V82" />
+            <path class="sky" d="M28 84 H62 V116 H28Z M45 84 V116 M28 100 H62" />
+            <path class="poster" d="M74 88 H92 V112 H74Z" />
+            <path class="line" d="M21 176 V134 M88 176 V164" />
+            <path class="bed" d="M21 156 H82 Q88 156 88 162 V168 H21Z" />
+            <path class="pillow" d="M23 146 H40 V156 H23Z" />
+            <path class="line" d="M96 176 V152 H116 V176 M106 152 V142" />
+            <circle class="light room-light" cx="106" cy="134" r="24" />
+            <path class="shade" d="M97 142 L101 128 H111 L115 142Z" />
+            <path class="roof" d="M4 66 L100 8 L196 66Z" />
+          </svg>
+          <svg class="building campus" id="street-campus" viewBox="0 0 260 176">
+            <path class="wall" d="M24 176 V66 H236 V176Z" />
+            <path class="hole" d="M108 176 V102 C108 82 152 82 152 102 V176Z M58 100 H74 V134 H58Z M186 100 H202 V134 H186Z" />
+            <path class="light" d="M108 176 V102 C108 82 152 82 152 102 V176Z M58 100 H74 V134 H58Z M186 100 H202 V134 H186Z" />
+            <path class="line" d="M24 176 V66 H236 V176" />
+          </svg>
+          <svg class="prop prop-tree" style="--at:0.24" viewBox="0 0 60 110"><path class="trunk" d="M30 110 V58 M30 82 L42 70" /><path class="crown" d="M30 6 C48 6 58 22 54 38 C60 54 46 68 30 66 C14 68 0 54 6 38 C2 22 12 6 30 6Z" /></svg>
+          <svg class="prop prop-lamp" style="--at:0.36" viewBox="0 0 60 130"><path class="lamp-beam" d="M22 26 H38 L56 130 H4Z" /><path class="post" d="M30 130 V24" /><path class="lamp-head" d="M20 26 L25 12 H35 L40 26Z" /></svg>
+          <svg class="prop prop-tree is-small" style="--at:0.47" viewBox="0 0 60 110"><path class="trunk" d="M30 110 V58 M30 82 L42 70" /><path class="crown" d="M30 6 C48 6 58 22 54 38 C60 54 46 68 30 66 C14 68 0 54 6 38 C2 22 12 6 30 6Z" /></svg>
+          <svg class="prop prop-lamp is-wide" style="--at:0.62" viewBox="0 0 60 130"><path class="lamp-beam" d="M22 26 H38 L56 130 H4Z" /><path class="post" d="M30 130 V24" /><path class="lamp-head" d="M20 26 L25 12 H35 L40 26Z" /></svg>
+          <svg class="prop prop-tree is-wide" style="--at:0.74" viewBox="0 0 60 110"><path class="trunk" d="M30 110 V58 M30 82 L42 70" /><path class="crown" d="M30 6 C48 6 58 22 54 38 C60 54 46 68 30 66 C14 68 0 54 6 38 C2 22 12 6 30 6Z" /></svg>
+          <div class="walker">
+            <svg class="student" viewBox="0 0 72 100">
+              <g class="st-body">
+                <g class="st-arm is-far"><path d="M33 33 V46" /><g class="st-fore"><path d="M33 46 V57" /><circle cx="33" cy="59" r="2.6" /></g></g>
+                <g class="st-leg is-far"><path d="M32 54 V74" /><g class="st-shin"><path d="M32 74 V93" /><g class="st-foot"><path class="st-shoe" d="M28 91 H34 C36 94 42 94 42 99 H28Z" /></g></g></g>
+                <path class="st-bag" d="M24 31 C14 30 12 36 12 42 V50 C12 53 15 54 18 54 H26Z" />
+                <g class="st-leg is-near"><path d="M32 54 V74" /><g class="st-shin"><path d="M32 74 V93" /><g class="st-foot"><path class="st-shoe" d="M28 91 H34 C36 94 42 94 42 99 H28Z" /></g></g></g>
+                <path class="st-top" d="M26 32 C27 27 38 27 39 32 L38 56 H26Z" />
+                <path class="st-strap" d="M29 29 C27 36 27 42 28 47" />
+                <circle class="st-skin" cx="35" cy="18" r="8" />
+                <path class="st-hat" d="M26 17 C25 4 43 4 43 14 L45 16 L26 19Z" />
+                <g class="st-arm is-near"><path d="M33 33 V46" /><g class="st-fore"><path d="M33 46 V57" /><circle cx="33" cy="59" r="2.6" /></g></g>
+              </g>
+            </svg>
           </div>
+          <svg class="building campus campus-front" viewBox="0 0 260 176">
+            <path class="col" d="M36 72 H50 V176 H36Z M82 72 H96 V176 H82Z M164 72 H178 V176 H164Z M210 72 H224 V176 H210Z" />
+            <path class="col" d="M6 62 L130 10 L254 62Z M16 62 H244 V73 H16Z" />
+            <path class="line" d="M130 40 V46 L135 48" /><circle class="line" cx="130" cy="45" r="10" />
+          </svg>
+          <div class="walker walk-note"><span class="walk-chip label"><span class="walk-roll"><span class="walk-mins"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b></span></span> min walk</span></div>
         </div>
       </div>
     </section>

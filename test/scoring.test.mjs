@@ -243,9 +243,9 @@ describe("the three Low cases", () => {
 });
 
 describe("next best action", () => {
-  test("High: call within 2 hours, congratulates on the stage", () => {
+  test("High: call within 15 minutes, congratulates on the stage", () => {
     const r = score("visa_granted", [msg({ asked_housing: true })]);
-    assert.equal(r.nextAction.title, "Call within 2 hours");
+    assert.equal(r.nextAction.title, "Call within 15 minutes");
     assert.equal(r.nextAction.suggestedMessage,
       "Hi Karan, congratulations on your visa! I have rooms near University of Westminster available for Jan 2027. Can I call you in the next hour?");
     assert.match(score("deposit_paid", [msg({ asked_housing: true })]).nextAction.suggestedMessage, /congratulations on your deposit!/);
@@ -376,7 +376,7 @@ describe("urgent move-in override", () => {
     assert.ok(r.score < RULES.buckets.High);
     assert.equal(r.bucket, "High");
     assert.ok(r.flags.includes("urgent move-in"));
-    assert.equal(r.nextAction.title, "Call within 2 hours");
+    assert.equal(r.nextAction.title, "Call within 15 minutes");
   });
   test("the same message 20 days ago is not High", () => {
     const r = score("new", [msg(urgent, 20)]);
@@ -492,7 +492,7 @@ describe("latest decisive message wins", () => {
     assert.equal(ignored.points, 0);
     assert.equal(r.rawTotal, 24);
     assert.equal(sum(r), r.rawTotal);
-    assert.equal(r.nextAction.title, "Nurture and check weekly");
+    assert.equal(r.nextAction.title, "Reply today and ask for their move-in date");
   });
 
   test("stop then housing ask with move-in 10 days: High via the urgent override", () => {
@@ -501,7 +501,7 @@ describe("latest decisive message wins", () => {
     assert.ok(r.flags.includes("urgent move-in"));
     assert.ok(r.flags.includes("reopened"));
     assert.equal(sum(r), r.rawTotal);
-    assert.equal(r.nextAction.title, "Call within 2 hours");
+    assert.equal(r.nextAction.title, "Call within 15 minutes");
   });
 
   test("stop, reopen, then stop again: score 0, Low", () => {
@@ -587,7 +587,7 @@ describe("source points", () => {
   test("a new lead that asked about a room", () => {
     const expected = {
       counsellor: [49, "Medium"], platform: [44, "Medium"], referral: [34, "Potential"], ambassador: [24, "Potential"],
-      direct: [19, "Potential"], search: [19, "Potential"], paid: [14, "Low"], unknown: [9, "Low"],
+      direct: [19, "Potential"], search: [19, "Potential"], paid: [14, "Potential"], unknown: [9, "Potential"],
     };
     for (const [source, result] of Object.entries(expected)) {
       const r = from(source, [room]);
@@ -626,6 +626,34 @@ describe("source points", () => {
     assert.equal(from("counsellor", [room]).nextAction.title, "Call today");
     assert.equal(from("platform", [room]).nextAction.title, "Call today");
     const website = from("direct", [room, web("enquiry_started"), web("room_saved"), web("room_saved")]);
-    assert.deepEqual([website.bucket, website.nextAction.title], ["Medium", "Send shortlist within 48 hours"]);
+    assert.deepEqual([website.bucket, website.nextAction.title], ["Medium", "Reply today and ask for their move-in date"]);
+  });
+});
+
+describe("fresh enquiries", () => {
+  const hours = n => n / 24;
+  const REPLY = "Reply today and ask for their move-in date";
+  test("a housing question in the last 48 hours is at least Potential, with the same score", () => {
+    const r = score("new", [msg({ asked_housing: true }, hours(48))]);
+    assert.deepEqual([r.score, r.bucket, r.nextAction.title], [9, "Potential", REPLY]);
+    assert.ok(r.flags.includes("new enquiry"));
+  });
+  test("after 48 hours the normal rules apply again", () => {
+    const r = score("new", [msg({ asked_housing: true }, hours(48.1))]);
+    assert.deepEqual([r.score, r.bucket, r.nextAction.title], [9, "Low", "Stop active selling"]);
+    assert.ok(!r.flags.includes("new enquiry"));
+  });
+  test("a student who stopped is not a fresh enquiry", () => {
+    const r = score("new", [msg({ asked_housing: true }, hours(5)), msg({ status: "not_interested" }, hours(1))]);
+    assert.equal(r.bucket, "Low");
+    assert.ok(!r.flags.includes("new enquiry"));
+  });
+  test("a message that does not ask about housing is not a fresh enquiry", () => {
+    assert.equal(score("new", [msg({ city: "London" }, hours(1))]).bucket, "Low");
+  });
+  test("a High lead gets the tag and is still called within 15 minutes", () => {
+    const high = score("new", [msg({ asked_housing: true, move_in_days: 7 })]);
+    assert.ok(high.flags.includes("new enquiry"));
+    assert.equal(high.nextAction.title, "Call within 15 minutes");
   });
 });

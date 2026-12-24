@@ -1614,6 +1614,109 @@ body.has-drawer .toasts { right: calc(var(--drawer-w) + 16px); }
   .row .cell-action::before { content: "·"; margin-right: 6px; color: var(--dim); }
 }
 
+/* My queue */
+
+.app[data-view="queue"] :is(.filters, .pipeline, .source-filter, #filter-note, .board-state:not(.is-error)) { display: none; }
+
+.queue { container-type: inline-size; }
+.queue-picker { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.queue-picker .field { width: auto; }
+.queue-status { min-height: 20px; margin: 0 0 12px; font-size: var(--fs-small); }
+.queue-status.is-error { color: var(--negative); }
+.queue-empty { margin: 24px 0; color: var(--muted); }
+
+#queue:has(~ .board-state.is-error:not([hidden])) .queue-empty { display: none; }
+
+.queue-stats {
+  display: grid;
+  grid-template-columns: repeat(3, auto) minmax(0, 1fr);
+  gap: 16px 40px;
+  margin: 0 0 12px;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+}
+.queue-stats dd { margin: 4px 0 0; font: 600 var(--fs-name)/1.3 var(--font-sans); letter-spacing: -.02em; }
+.queue-stats .queue-by-source { font: 400 var(--fs-field)/1.8 var(--font-sans); letter-spacing: 0; }
+
+.queue-rows { margin: 0; padding: 0; list-style: none; }
+
+.queue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) 150px;
+  grid-template-areas: "lead body clock" "lead body contact" "lead foot foot";
+  grid-template-rows: auto 1fr auto;
+  gap: 12px 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.queue-row.is-saving { opacity: .6; pointer-events: none; }
+
+.queue-lead { grid-area: lead; min-width: 0; }
+.queue-lead .bucket-label { margin-top: 8px; }
+.queue-name {
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: 600 var(--fs-name)/1.2 var(--font-sans);
+  letter-spacing: -.02em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.queue-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.queue-clock { grid-area: clock; text-align: right; }
+.queue-timer { display: block; font: 600 var(--fs-name)/1.2 var(--font-sans); }
+.queue-row:is([data-timer="waiting"], [data-timer="overdue"]) .queue-timer { font-size: var(--fs-body); }
+.queue-row[data-timer="overdue"] .queue-timer { color: var(--negative); }
+.queue-row[data-timer="waiting"] .queue-timer { color: var(--muted); }
+.queue-owner { font-size: var(--fs-small); color: var(--muted); }
+
+.queue-body { grid-area: body; min-width: 0; }
+.queue-body p { margin: 0; }
+.queue-action { font-weight: 600; }
+.queue-detail, .queue-reason { font-size: var(--fs-small); }
+.queue-detail { color: var(--muted); }
+.queue-detail:empty, .queue-message:empty { display: none; }
+.queue-reason .points { margin-right: 6px; }
+.queue-body .queue-message { margin-top: 8px; padding-left: 12px; border-left: 1px solid var(--line-2); font-size: var(--fs-field); overflow-wrap: anywhere; }
+
+.queue-contact { grid-area: contact; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.queue-contact .button { justify-content: center; font-size: var(--fs-small); }
+.queue-foot { grid-area: foot; }
+.queue-results { display: flex; flex-wrap: wrap; gap: 8px; }
+.queue-results[hidden] { display: none; }
+
+.button-quiet {
+  min-height: 36px;
+  padding: 7px 14px;
+  font: 500 var(--fs-small)/1.4 var(--font-sans);
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  cursor: pointer;
+}
+.button-quiet:hover, .button-quiet[aria-expanded="true"] { background: var(--bg-3); }
+
+.queue-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.queue-form .field { flex: 0 1 280px; width: auto; min-width: 0; }
+.queue-confirm { margin: 0; font-size: var(--fs-small); }
+
+@container (max-width: 760px) {
+  .queue-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
+  .queue-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "lead clock" "body body" "contact contact" "foot foot";
+    grid-template-rows: none;
+  }
+  .queue-contact { flex-direction: row; }
+  .queue-contact > * { flex: 1; }
+  .queue-foot { min-width: 0; }
+  .button-quiet { min-height: 44px; }
+}
+
 /* Viewport widths */
 
 @media (max-width: 1099px) {

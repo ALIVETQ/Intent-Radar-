@@ -12,7 +12,9 @@ async function request(path, { method = "GET", body, prefer } = {}) {
   if (!res.ok) {
     let detail = "";
     try { detail = (await res.json()).message || ""; } catch { detail = ""; }
-    throw new Error(`Supabase returned ${res.status} for ${method} ${path.split("?")[0]}${detail ? `: ${detail}` : ""}`);
+    const error = new Error(`Supabase returned ${res.status} for ${method} ${path.split("?")[0]}${detail ? `: ${detail}` : ""}`);
+    error.status = res.status;
+    throw error;
   }
   if (method === "GET" || (prefer || "").includes("return=representation")) return res.json();
   return null;
@@ -44,11 +46,30 @@ export function getIdentities() {
   return request("lead_identities?select=kind,value,lead_phone&order=kind.desc,created_at.asc");
 }
 
-// The only write path: every lead and event goes through this database function (supabase/part1.sql).
+// Every lead and event goes through this database function (supabase/part1.sql).
 // Sending the same request_id again returns the first result and saves nothing new, so retries are safe.
 // A refusal comes back as HTTP 200 with ok: false; it is thrown here with its code.
-export async function intakeTouch(payload) {
-  const result = await request("rpc/intake_touch", { method: "POST", body: { payload }, prefer: "return=representation" });
+export function intakeTouch(payload) {
+  return call("intake_touch", payload);
+}
+
+// Saves a queue result and its lead update together (supabase/queue.sql). It refuses the same way as intakeTouch.
+export function saveQueueResult(payload) {
+  return call("queue_result", payload);
+}
+
+// Newest first. Null until supabase/queue.sql has been run.
+export async function getCallResults() {
+  try {
+    return await request("call_results?select=*&order=id.desc");
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
+async function call(name, payload) {
+  const result = await request(`rpc/${name}`, { method: "POST", body: { payload }, prefer: "return=representation" });
   if (!result || result.ok !== true) {
     const error = new Error((result && result.error) || "The database did not accept this.");
     error.code = result && result.code;

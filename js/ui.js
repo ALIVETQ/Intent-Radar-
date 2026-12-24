@@ -28,6 +28,22 @@ export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+// Falls back to selecting the node that shows the text when the clipboard is blocked.
+export async function copyText(text, node) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    const copied = document.execCommand("copy");
+    if (copied) getSelection().removeAllRanges();
+    return copied;
+  }
+}
+
 export function flip(container, mutate, ms = 450) {
   if (REDUCED) { mutate(); return; }
   const first = new Map([...container.children].map(node => [node.dataset.key, node.getBoundingClientRect()]));

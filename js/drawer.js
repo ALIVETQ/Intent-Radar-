@@ -1,6 +1,6 @@
 import {
   REDUCED, STAGE_NAMES, el, setText, tween, relativeTime, formatPoints, subLine,
-  createTicks, litTicks, setTicks, lightTicks,
+  createTicks, litTicks, setTicks, lightTicks, copyText,
 } from "./ui.js";
 import { originRows } from "./sources.js";
 
@@ -10,7 +10,7 @@ const PHASES = {
   offer: "Committing", deposit_paid: "Committing",
   visa_granted: "Scrambling",
 };
-const SOURCE_LABELS = { web: "Web", call: "Call", whatsapp: "WhatsApp", crm: "CRM" };
+const SOURCE_LABELS = { web: "Web", call: "Call", whatsapp: "WhatsApp", crm: "CRM", result: "Call" };
 const EVENT_TITLES = {
   listing_view: "Viewed a listing",
   room_saved: "Saved a room",
@@ -58,6 +58,7 @@ function formatField(key, value) {
 const isWebEnquiry = event => String(event.request_id || "").startsWith("web-enquiry-");
 
 function eventTitle(event) {
+  if (event.title) return event.title;
   if (isWebEnquiry(event)) return "Website enquiry";
   if (event.source === "crm") {
     const stage = event.fields && event.fields.stage;
@@ -121,7 +122,7 @@ export function createDrawer({ onClose, onStage }) {
 
   const state = { key: null, lit: 0, message: null, closeTimer: null, copyTimer: null, growTimer: null, drawTimer: null };
 
-  function patch({ lead, result, partners, identities }, events, now, opening) {
+  function patch({ lead, result, partners, identities, results }, events, now, opening) {
     if (drawer.dataset.bucket !== result.bucket) drawer.dataset.bucket = result.bucket;
 
     setText(refs.name, lead.name || lead.phone);
@@ -173,7 +174,7 @@ export function createDrawer({ onClose, onStage }) {
     patchList(refs.origin, originRows(lead, partners, identities));
     patchBreakdown(result, opening);
     patchFields(events, now);
-    patchTimeline(events, now, opening);
+    patchTimeline([...events, ...results], now, opening);
   }
 
   function patchBreakdown(result, opening) {
@@ -370,18 +371,7 @@ export function createDrawer({ onClose, onStage }) {
   refs.copy.addEventListener("click", async () => {
     if (!state.message) return;
     resetCopy();
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(state.message);
-      copied = true;
-    } catch {
-      const range = document.createRange();
-      range.selectNodeContents(refs.message);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      copied = document.execCommand("copy");
-      if (copied) getSelection().removeAllRanges();
-    }
+    const copied = await copyText(state.message, refs.message);
     refs.copy.classList.toggle("is-copied", copied);
     setText(refs.copyLabel, copied ? "Copied" : "Press Ctrl+C to copy");
     state.copyTimer = setTimeout(resetCopy, COPIED_MS);

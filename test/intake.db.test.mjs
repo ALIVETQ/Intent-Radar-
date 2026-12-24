@@ -1,4 +1,4 @@
-// Runs supabase/schema.sql and supabase/part1.sql on a throwaway local Postgres. It never contacts Supabase.
+// Runs supabase/schema.sql, part1.sql and queue.sql on a throwaway local Postgres. It never contacts Supabase.
 // Skipped unless embedded-postgres and pg are installed (see README). INTAKE_DB_MODULES can point to a folder that has them.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -243,5 +243,93 @@ describe("intake_touch on a local database", { skip }, () => {
       const [a, b] = await Promise.all([touch({ ...WHATSAPP, phone: newPhone(), email }), touch({ ...WHATSAPP, phone: newPhone(), email }, n8n)]);
       assert.equal(a.lead_phone, b.lead_phone);
     }
+  });
+
+  describe("supabase/queue.sql", () => {
+    const press = async (phone, result, extra = {}, client = page) => {
+      const seen_result_id = (await lead(phone)).queue_result_id;
+      const payload = { request_id: `q${++requests}`, phone, agent: "Riya", result, seen_result_id, ...extra };
+      return (await client.query("select queue_result($1) as r", [payload])).rows[0].r;
+    };
+    const student = async () => {
+      const phone = newPhone();
+      const { event_id } = await touch({ ...WHATSAPP, phone, owner: "Kabir" });
+      return { phone, seen_event_id: event_id };
+    };
+    const inMinutes = date => Math.round((new Date(date) - Date.now()) / 60_000);
+
+    test("it runs twice and keeps every lead and result", async () => {
+      const old = JSON.stringify((await admin.query("select phone, name, owner, crm_stage from leads order by phone")).rows);
+      await admin.query(sqlFile("queue.sql"));
+      const { phone, seen_event_id } = await student();
+      await press(phone, "connected", { seen_event_id });
+      const all = async () => JSON.stringify([(await admin.query("select * from leads order by phone")).rows, (await admin.query("select * from call_results")).rows]);
+      const once = await all();
+      await admin.query(sqlFile("queue.sql"));
+      assert.equal(await all(), once);
+      assert.equal(JSON.stringify((await admin.query("select phone, name, owner, crm_stage from leads where phone <> $1 order by phone", [phone])).rows), old);
+    });
+
+    test("each result saves its row and its lead update", async () => {
+      const cases = [
+        ["connected", { note: " Call went well " }, { note: "Call went well" }],
+        ["booked", {}, {}],
+        ["lost", { reason: "visa" }, { reason: "visa" }],
+        ["call_later", { due_at: new Date(Date.now() + 3_600_000).toISOString() }, {}],
+        ["no_answer", { retry_minutes: 120 }, {}],
+      ];
+      for (const [result, extra, saved] of cases) {
+        const { phone, seen_event_id } = await student();
+        const r = await press(phone, result, { seen_event_id, ...extra });
+        assert.equal(r.ok, true, r.error);
+        const l = await lead(phone);
+        assert.deepEqual([l.queue_status, l.queue_result_id, l.queue_seen_event_id, l.owner, l.crm_stage], [result, String(r.result_id), String(seen_event_id), "Kabir", "new"]);
+        const row = (await page.query("select * from call_results where id = $1", [r.result_id])).rows[0];
+        assert.deepEqual({ note: row.note, reason: row.reason }, { note: null, reason: null, ...saved });
+        assert.equal(l.queue_due_at && inMinutes(l.queue_due_at), { call_later: 60, no_answer: 120 }[result] ?? null);
+      }
+    });
+
+    test("no answers count up in a row, and a new message or another result starts again", async () => {
+      const { phone, seen_event_id } = await student();
+      const miss = seen => press(phone, "no_answer", { retry_minutes: 120, seen_event_id: seen });
+      for (const n of [1, 2, 3]) assert.equal((await miss(seen_event_id)).no_answers, n);
+      const next = (await touch({ ...WHATSAPP, phone })).event_id;
+      assert.equal((await miss(next)).no_answers, 1);
+      await press(phone, "connected", { seen_event_id: next });
+      assert.equal((await miss(next)).no_answers, 1);
+    });
+
+    test("take over changes only the owner", async () => {
+      const { phone, seen_event_id } = await student();
+      await press(phone, "no_answer", { retry_minutes: 120, seen_event_id });
+      const before = await lead(phone);
+      const r = await press(phone, "take_over", { seen_event_id });
+      const now = await lead(phone);
+      assert.deepEqual(now, { ...before, owner: "Riya", queue_result_id: String(r.result_id) });
+      assert.equal((await page.query("select previous_owner from call_results where id = $1", [r.result_id])).rows[0].previous_owner, "Kabir");
+    });
+
+    test("a retry saves nothing new, and two agents at once cannot overwrite each other", async () => {
+      const { phone } = await student();
+      const same = { request_id: "same-press", seen_result_id: null };
+      assert.equal((await press(phone, "connected", same)).duplicate, false);
+      assert.equal((await press(phone, "connected", same)).duplicate, true);
+      const other = (await student()).phone;
+      const both = await Promise.all([press(other, "booked", { seen_result_id: null }), press(other, "no_answer", { retry_minutes: 5, seen_result_id: null }, n8n)]);
+      assert.deepEqual(both.map(r => r.code ?? "saved").sort(), ["changed", "saved"]);
+      assert.equal(await count("call_results where lead_phone = any($1)", [[phone, other]]), 2);
+    });
+
+    test("a refused result changes nothing", async () => {
+      const { phone } = await student();
+      const before = await lead(phone);
+      const refused = [["lost", {}], ["call_later", {}], ["call_later", { due_at: "2020-01-01T00:00:00Z" }], ["call_later", { due_at: "soon" }], ["no_answer", {}], ["other", {}], ["booked", { agent: "" }]];
+      const codes = [];
+      for (const [result, extra] of refused) codes.push((await press(phone, result, extra)).code);
+      assert.deepEqual(codes, ["reason_required", "invalid_time", "invalid_time", "database_error", "invalid_time", "invalid_result", "agent_required"]);
+      assert.deepEqual(await lead(phone), before);
+      assert.equal(await count("call_results where lead_phone = $1", [phone]), 0);
+    });
   });
 });

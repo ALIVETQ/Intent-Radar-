@@ -17,7 +17,7 @@ Say: "Every lead is scored from what they did on the site, what they said on Wha
 2. Point at the stage rail: **SCRAMBLING · ×1.2**, visa granted.
 3. Scroll to **Why this score**: Saved a room ×2 +20, Started an enquiry +20, Moving in within 60 days +20, Asked about price or availability +15, Viewed prices +10, Shared university, city and budget +10, then Stage multiplier ×1.2 +19 and Visa granted +35.
 4. Point at TOTAL **100** and the note "Raw total 149, held to the 0 to 100 range."
-5. Point at **Next best action**, "Call within 2 hours", and the message ready to copy.
+5. Point at **Next best action**, "Call within 15 minutes", and the message ready to copy.
 6. Press **Esc**.
 
 Say: "Nothing is a black box. Every point comes from one rule, and a visa-granted student counts 1.2 times more because they are moving now."
@@ -70,7 +70,7 @@ Set up: the board (http://localhost:8000/) on the left half of the screen, StayN
 1. **Signed out, nothing is tracked (20 s).** Point to the banner: "Sign in so StayNear can track your activity." Browse a city. The board does not change.
 2. **Sign in (25 s).** Sign in with a name and the new number. A new lead appears on the board within a few seconds as stage "new", with an owner already assigned. The presenter view shows score 0.
 3. **Browse like a student (50 s).** Open two properties, save one, open its price breakdown, then open "Enquire" and close it. Each action adds one web event, and the presenter view moves within 4 seconds: viewed listings, saved a room, viewed prices, started an enquiry. Click save twice quickly or reopen the same property: the score does not move, because each action counts once per property.
-4. **Send the enquiry (45 s).** Open "Enquire" again and send "I need a room within a week". The thank-you screen says "Read by Gemini". Within 4 seconds the presenter view shows **High** with the flag **urgent move-in** and the next action "Call within 2 hours". On the board the same lead jumps into High.
+4. **Send the enquiry (45 s).** Open "Enquire" again and send "I need a room within a week". The thank-you screen says "Read by Gemini". Within 4 seconds the presenter view shows **High** with the flag **urgent move-in** and the next action "Call within 15 minutes". On the board the same lead jumps into High.
 5. **Close the loop (40 s).** Open the lead on the board. The drawer shows the same reasons and the WhatsApp message Gemini read. That is the whole story: a student's clicks and one message, turned into who to call first.
 
 If n8n is down, step 4 says "Read by the built-in reader (n8n unavailable)". The score and the urgent move-in flag are the same, because the local rules read the same fields.

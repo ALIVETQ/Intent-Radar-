@@ -255,7 +255,7 @@ Show the **top 3 reasons** on the board and the full breakdown in the detail vie
 
 | Situation | Title | Suggested message |
 |---|---|---|
-| High | Call within 2 hours | "Hi {first}, congratulations on {visa / your deposit}! I have rooms near {university} available for {intake}. Can I call you in the next hour?" |
+| High | Call within 15 minutes | "Hi {first}, congratulations on {visa / your deposit}! I have rooms near {university} available for {intake}. Can I call you in the next hour?" |
 | Medium | Send shortlist within 48 hours | "Hi {first}, here are three options near {university} within your budget. The ones on your list go quickly. Want me to hold one?" |
 | Potential | Nurture and check weekly | "Hi {first}, here is a short guide to student housing in London and the key dates to know." |
 | Low and stage is `offer` or `deposit_paid` and flag "gone quiet" | One last re-engagement | "Hi {first}, your {intake} start is close. Still looking for a room? I can send live options today." |

@@ -1,4 +1,4 @@
-import { getLeads, getEvents, getPartners, getIdentities, intakeTouch } from "./db.js";
+import { getLeads, getEvents, getPartners, getIdentities, getCallResults, intakeTouch, saveQueueResult } from "./db.js";
 import { leadEvents, countAnonymousVisitors } from "./visitors.js";
 import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
@@ -7,6 +7,8 @@ import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
 import { SOURCE_NAMES, sourceOf } from "./sources.js";
 import { createRadar } from "./radar.js";
+import { createQueueView } from "./queue-view.js";
+import { resultEvents } from "./queue.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
 
 const POLL_MS = 4000;
@@ -71,7 +73,12 @@ const pendingStages = new Map();
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
 const radar = createRadar(document.getElementById("radar-stage"), { onOpen: (key, from) => openLead(key, from) });
+const queueView = createQueueView({ onOpen: openLead, onResult: handleResult });
+const queueSection = document.getElementById("queue");
+const VIEWS = ["board", "radar", "queue"];
 let view = "board";
+let callResults = null;
+let resultsError = "";
 
 function rebuild(now) {
   eventsByPhone = new Map();
@@ -139,6 +146,7 @@ function render(now = new Date()) {
   board.render(inSource, filter, now, partners);
   radar.render(inSource, filter);
   panel.syncLeads(items.map(i => i.lead));
+  queueView.update({ items, eventsByPhone, partners, results: callResults, error: resultsError }, now);
   show(skeletonEl, false);
 
   const shown = filter === "All" ? inSource.length : counts[filter];
@@ -156,9 +164,13 @@ function render(now = new Date()) {
 
   if (drawer.key) {
     const item = findItem(drawer.key);
-    if (item) drawer.update({ ...item, partners, identities }, eventsByPhone.get(drawer.key) || [], now);
+    if (item) drawer.update(drawerItem(item), eventsByPhone.get(drawer.key) || [], now);
     else closeDrawer();
   }
+}
+
+function drawerItem(item) {
+  return { ...item, partners, identities, results: resultEvents(callResults || [], item.lead.phone) };
 }
 
 function findItem(key) {
@@ -170,7 +182,7 @@ function readHash() {
   const state = { view: "board", lead: null };
   for (const part of location.hash.replace(/^#/, "").split("&")) {
     const [name, value] = part.split("=");
-    if (name === "view" && value === "radar") state.view = "radar";
+    if (name === "view" && VIEWS.includes(value)) state.view = value;
     if (name === "lead" && value) state.lead = decodeURIComponent(value);
   }
   return state;
@@ -179,7 +191,7 @@ function readHash() {
 function writeHash(next) {
   const state = { ...readHash(), ...next };
   const parts = [];
-  if (state.view === "radar") parts.push("view=radar");
+  if (state.view !== "board") parts.push(`view=${state.view}`);
   if (state.lead) parts.push(`lead=${state.lead}`);
   const hash = parts.length ? `#${parts.join("&")}` : "";
   if (location.hash !== hash) history.replaceState(null, "", hash || location.pathname + location.search);
@@ -190,11 +202,14 @@ function hashKey() {
 }
 
 function setView(next) {
-  view = next === "radar" ? "radar" : "board";
+  view = next;
+  app.dataset.view = view;
   viewButtons.forEach(button => setAttr(button, "aria-pressed", String(button.dataset.view === view)));
   show(boardSection, view === "board");
   show(radarSection, view === "radar");
+  show(queueSection, view === "queue");
   if (view === "radar") radar.show(); else radar.hideTip();
+  if (view === "queue") load();
   writeHash({ view });
 }
 
@@ -210,7 +225,7 @@ function openLead(key, from) {
   app.inert = true;
   setClass(document.body, "has-drawer", true);
   panel.selectLead(key);
-  drawer.open(key, { ...item, partners, identities }, eventsByPhone.get(key) || [], new Date());
+  drawer.open(key, drawerItem(item), eventsByPhone.get(key) || [], new Date());
 }
 
 function closeDrawer() {
@@ -293,6 +308,17 @@ async function loadOrigins() {
   }
 }
 
+// The board never depends on this read. Before supabase/queue.sql has run it is tried again only on My queue.
+async function loadResults() {
+  if (lastGoodAt && !callResults && view !== "queue") return;
+  try {
+    callResults = await getCallResults();
+    resultsError = "";
+  } catch (err) {
+    if (!callResults) resultsError = `${err.message}.`;
+  }
+}
+
 function showFailure(err) {
   failing = true;
   renderLive();
@@ -314,7 +340,7 @@ async function load() {
   const id = ++latestLoad;
   clearTimeout(pollTimer);
   try {
-    const [leads, events] = await Promise.all([getLeads(), getEvents(), loadOrigins()]);
+    const [leads, events] = await Promise.all([getLeads(), getEvents(), loadOrigins(), loadResults()]);
     if (id !== latestLoad) { schedulePoll(); return; }
     const now = new Date();
     rawLeads = leads;
@@ -387,6 +413,18 @@ async function writeSignal(key, what, write) {
   return result;
 }
 
+async function handleResult({ lead, messageId }, payload) {
+  latestLoad += 1;
+  try {
+    return await saveQueueResult({
+      ...payload, request_id: crypto.randomUUID(), phone: lead.phone,
+      seen_event_id: messageId, seen_result_id: lead.queue_result_id,
+    });
+  } finally {
+    await load();
+  }
+}
+
 function handleMessage({ phone, name, email, isNew, source, text, origin }) {
   return writeSignal(phone, source === "call" ? "call note" : "message", async () => {
     const result = await sendMessage({
@@ -438,5 +476,8 @@ document.addEventListener("visibilitychange", () => {
 renderSkeleton(skeletonEl);
 show(skeletonEl, true);
 setView(readHash().view);
-setInterval(renderLive, LIVE_TICK_MS);
-load();
+setInterval(() => {
+  renderLive();
+  if (view === "queue") queueView.tick();
+}, LIVE_TICK_MS);
+if (view !== "queue") load();

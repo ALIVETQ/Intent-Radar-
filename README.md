@@ -58,6 +58,18 @@ The new tables (`partners`, `lead_identities`, `intake_raw`) have the same open 
 
 The n8n workflow is [n8n/intent-radar-intake.json](n8n/intent-radar-intake.json). It calls the same function with the page's `request_id`, so a slow run never saves a message twice. Import steps are in [n8n/README.md](n8n/README.md).
 
+## My queue
+
+The third view, "My queue", lists the leads one agent (Riya or Kabir) has to act on now. It needs `supabase/queue.sql`, run once in the Supabase SQL Editor after `part1.sql`. Until then the board works as before and My queue says it needs setup.
+
+- **Who is in it.** The agent's High and Medium leads, new enquiries, and call-backs that are due. Overdue leads also show to the other agent with "Take over".
+- **New enquiry.** A student who asked about housing in the last 48 hours and has not stopped is at least Potential, with the same score. The next action is "Reply today and ask for their move-in date", unless the lead already gets a call: High, or Medium from a counsellor or platform.
+- **Timer.** A High lead is due a call 15 minutes after the student's latest message, then it is "Overdue". After 24 hours it shows "Waiting N days". A call-back gets the same 15 minutes from its planned time. Call notes do not restart the timer.
+- **Results.** Connected, No answer (back in 2 hours; after 3 in a row it suggests a WhatsApp message), Call later, Booked and Lost. A new message brings the lead back, except after Booked. Each result is saved with its lead update by one function, `queue_result`, and shows in the lead's timeline. Results are kept in `call_results`, apart from the events, so they never change the score.
+- **Team results.** Average time from the student's message to the first Connected, No answer or Booked, plus overdue and booked counts for both agents.
+
+All these time limits are in `js/times.js`. `call_results` has the same open row-level security as the other tables: **fake data only**.
+
 ## What I would build next
 
 - Connect the real WhatsApp Business API, call recorder and site tracker instead of the signal console.
@@ -111,7 +123,8 @@ node --test
 - `test/scoring.real-data.test.mjs` loads the live leads and events from Supabase. It checks that each lead lands in the bucket listed in `ARCHITECTURE.md` section 8, and prints each score next to the expected score. Scores can drift a few points as the seed data ages, but buckets must match. If Supabase cannot be reached, this test is skipped.
 
 - `test/intake.test.mjs` covers source names, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
-- `test/intake.db.test.mjs` runs `supabase/part1.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
+- `test/queue.test.mjs` covers the queue: the timer, each result button, the order and the team results.
+- `test/intake.db.test.mjs` runs `supabase/part1.sql` and `supabase/queue.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
 
 ```
 npm install --no-save --no-package-lock embedded-postgres@17.12.0-beta.19 pg

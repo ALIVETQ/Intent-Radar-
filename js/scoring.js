@@ -1,4 +1,5 @@
 import { sourceOf, sourceReason } from "./sources.js";
+import { TIMES } from "./times.js";
 
 export const RULES = {
   recency: [
@@ -98,7 +99,7 @@ export function messageContributions(fields) {
   return out;
 }
 
-function firstName(lead) {
+export function firstName(lead) {
   return (lead.name || "").trim().split(/\s+/)[0] || "there";
 }
 
@@ -118,7 +119,7 @@ function nextBestAction(lead, bucket, flags) {
     const opener = CONGRATS[stage] ? `Hi ${first}, congratulations on ${CONGRATS[stage]}!` : `Hi ${first},`;
     const intake = lead.intake ? `for ${lead.intake}` : "for your move-in";
     return {
-      title: "Call within 2 hours",
+      title: `Call within ${TIMES.firstCallMinutes} minutes`,
       detail: "Strong, recent buying signals. Call before they book somewhere else.",
       suggestedMessage: `${opener} I have rooms near ${university} available ${intake}. Can I call you in the next hour?`,
     };
@@ -128,6 +129,13 @@ function nextBestAction(lead, bucket, flags) {
       title: "Call today",
       detail: "A partner sent them and they are interested. Call while the introduction is fresh.",
       suggestedMessage: `Hi ${first}, I can help you find a room near ${university}. Are you free for a quick call today?`,
+    };
+  }
+  if (flags.includes("new enquiry")) {
+    return {
+      title: "Reply today and ask for their move-in date",
+      detail: `They asked about housing in the last ${TIMES.freshEnquiryHours} hours.`,
+      suggestedMessage: `Hi ${first}, thanks for asking about a room. What is your exact move-in date? Then I can send you rooms that are free.`,
     };
   }
   if (bucket === "Medium") {
@@ -291,6 +299,9 @@ export function scoreLead(lead, events, now = new Date(), partners = []) {
   const urgentMoveIn = Boolean(moveIn) && remaining <= RULES.urgentMoveInDays && ageOf(moveIn) <= RULES.urgentWindowDays
     && messages.some(m => m.fields.asked_housing === true && ageOf(m) <= RULES.urgentWindowDays);
 
+  // A fresh enquiry always gets a reply, however low the score is.
+  const newEnquiry = Boolean(asked) && !stopped && ageOf(asked) * 24 <= TIMES.freshEnquiryHours;
+
   const activeAt = studentNewest || lead.created_at;
   const sourcePoints = RULES.sources[sourceOf(lead)] * recencyWeight(ageInDays({ created_at: activeAt }, nowMs));
   if (sourcePoints) add(sourceReason(lead, partners), "source", sourcePoints);
@@ -312,6 +323,7 @@ export function scoreLead(lead, events, now = new Date(), partners = []) {
   if (parentMessage) flags.push("parent involved");
   if (objection) flags.push(/price|expens|cost|afford|budget/i.test(objection) ? "price objection" : "objection");
   if (goneQuiet) flags.push("gone quiet");
+  if (newEnquiry) flags.push("new enquiry");
   if (urgentMoveIn) flags.push("urgent move-in");
   if (stopped) flags.push("stopped / booked elsewhere");
   if (reopened) flags.push("reopened");
@@ -323,7 +335,7 @@ export function scoreLead(lead, events, now = new Date(), partners = []) {
   else if ((stage === "visa_granted" || stage === "deposit_paid") && recentHousingAsk) bucket = "High";
   else if (score >= t.High) bucket = "High";
   else if (score >= t.Medium) bucket = "Medium";
-  else if (score >= t.Potential) bucket = "Potential";
+  else if (score >= t.Potential || newEnquiry) bucket = "Potential";
   else bucket = "Low";
 
   // Sorted by size of effect, so a -40 "booked elsewhere" outranks small positives when explaining a Low.

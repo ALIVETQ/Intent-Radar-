@@ -220,7 +220,8 @@ export async function track(type, detail = {}) {
   // Signed in with a lead: send the phone too. Otherwise send it anonymously.
   await arrived;
   const linked = await identify();
-  const visitor = linked ? currentVisitor() : null;
+  // If someone else took over meanwhile, this event stays with the old browser ID.
+  const visitor = linked && store.id() === id ? currentVisitor() : null;
 
   const property = propertyById(propertyId);
   const saved = await insert({
@@ -239,7 +240,13 @@ export async function track(type, detail = {}) {
 // An enquiry is read like a WhatsApp message through the same path as the board's signal console.
 // It is sent even after a decline, because the visitor typed and sent it; the browser ID and source are withheld.
 export async function sendEnquiry({ name, phone, text }) {
-  const visitor = currentVisitor() || { name, phone };
+  const before = currentVisitor();
+  if (before && before.phone !== phone) {
+    // Someone else is using this device: a fresh browser ID, but the same visit, so the source stays.
+    store.clearId();
+    signIn({ name, phone });
+  }
+  const { email } = currentVisitor() || {};
   const linked = await identify();
   let owner = null;
   if (!linked) {
@@ -247,9 +254,9 @@ export async function sendEnquiry({ name, phone, text }) {
   }
   const id = store.id();
   const result = await sendMessage({
-    phone: visitor.phone,
-    name: visitor.name,
-    email: visitor.email,
+    phone,
+    name,
+    email,
     source: "whatsapp",
     text,
     owner,
@@ -258,7 +265,7 @@ export async function sendEnquiry({ name, phone, text }) {
     universities: Object.values(UNIVERSITIES).flat(),
   });
   // The message reached the database, so the lead exists now.
-  updateIdentity(visitor.phone, { synced: true, leadPhone: result.leadPhone, merged: ((currentVisitor() || {}).merged || 0) + result.merged });
+  updateIdentity(phone, { synced: true, leadPhone: result.leadPhone, merged: ((currentVisitor() || {}).merged || 0) + result.merged });
   await identify();
   return result;
 }

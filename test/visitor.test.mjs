@@ -160,6 +160,34 @@ describe("tracker", () => {
     assert.equal(touches[0].body.payload.type, undefined, "a sign-in is not an event");
   });
 
+  test("an enquiry with another phone switches to that person and keeps the partner source", async () => {
+    // The partner link was opened on an earlier page, so only the saved source knows it.
+    const partner = { lead_source: "counsellor", partner_id: "lantern-advisors" };
+    const page = fakeStorage();
+    page.setItem(CONSENT_KEY, "accepted");
+    page.setItem("staynear_source", JSON.stringify({ first: partner, latest: partner }));
+    window.localStorage = page;
+    const site = await import("../demo-site/tracker.js?switch");
+    window.localStorage = local;
+
+    await site.signIn({ name: "Asha", phone: "+919812345678", email: "asha@x.com" });
+    const ashaId = site.visitorId();
+    await site.sendEnquiry({ name: "Asha", phone: "+919812345678", text: "hi" });
+    assert.equal(site.visitorId(), ashaId, "the same phone changes nothing");
+
+    sent.length = 0;
+    await site.sendEnquiry({ name: "Ben", phone: "+447700900300", text: "hello" });
+    assert.equal(site.currentVisitor().phone, "+447700900300");
+    assert.notEqual(site.visitorId(), ashaId);
+    const touches = sent.filter(s => s.url.includes("/rpc/")).map(s => s.body.payload);
+    assert.ok(touches.some(t => t.text === "hello"));
+    for (const t of touches) {
+      assert.deepEqual([t.name, t.phone, t.visitor_id], ["Ben", "+447700900300", site.visitorId()]);
+      assert.deepEqual([t.lead_source, t.partner_id], ["counsellor", "lantern-advisors"]);
+      assert.ok(!t.email, "the first person's email is not carried over");
+    }
+  });
+
   test("reset starts a fresh anonymous visitor", () => {
     tracker.setConsent("accepted");
     const before = tracker.visitorId();

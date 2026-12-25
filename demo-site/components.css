@@ -233,16 +233,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 
 /* ---------- Home ---------- */
 
-.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
-/* A still skyline, so the walking student is the only thing that moves. */
-.hero-sky { position: absolute; inset: 0 0 var(--ground); overflow: hidden; pointer-events: none; }
-.hero-sky svg { position: absolute; left: 0; bottom: 0; width: 100%; min-width: 900px; }
-.sky-mid  { height: clamp(112px, 16vw, 230px); }
-.sky-near { height: clamp(58px, 8vw, 110px); }
-
-/* Loops stop while the tab is hidden or the hero is scrolled away. */
-.motion-paused .hero *, .hero.is-offscreen * { animation-play-state: paused !important; }
-
+.hero { position: relative; overflow: hidden; }
 /* ---------- Hero text ---------- */
 
 /* "near": the coral fill sweeps in from the left once. Two counter-moving layers keep the text still. */
@@ -252,9 +243,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 @keyframes sweep-from-left { from { transform: translateX(-101%); } }
 @keyframes sweep-hold { from { transform: translateX(101%); } }
 
-.hero-inner { position: relative; z-index: 1; max-width: 920px; margin: 0 auto; padding: clamp(56px, 9vw, 116px) var(--gutter) calc(var(--figure) + 92px); text-align: center; }
+.hero-inner { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: clamp(44px, 5vw, 60px) var(--gutter) calc(var(--map-w) * .0392 + 32px); text-align: center; }
 .hero h1 { font-size: var(--fs-hero); line-height: .98; letter-spacing: -.035em; }
-/* Ink, not muted, so the subtitle keeps AA contrast where the skyline sits behind it. */
+/* Ink, not muted, so the subtitle keeps AA contrast where the map sits behind it. */
 .hero-sub { max-width: 560px; margin: 20px auto 0; color: var(--ink); font-size: 19px; line-height: 1.45; text-wrap: balance; }
 
 .search {
@@ -276,116 +267,77 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .search-icon { position: absolute; left: 20px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; }
 .search .button { min-height: 48px; padding-inline: 24px; }
 .search-message { min-height: 1.6em; margin-top: 12px; color: var(--accent-text); font-size: var(--fs-small); }
-/* In the hero it can sit over the skyline, where coral text would drop below AA. */
+/* In the hero it can sit over the map, where coral text would drop below AA. */
 .hero .search-message { color: var(--ink); }
 
-/* The street along the bottom of the hero: a student walks from their room to campus, then sets off again.
-   motion.js measures the street and steps data-step through room, walk and there.
-   With no data-step (reduced motion, no JavaScript) the student stands halfway and the label reads 6 min walk. */
-.hero { --figure: clamp(46px, 5.8vw, 100px); --ground: 20px; }
-.street { position: absolute; inset: auto 0 0; height: calc(var(--figure) * 2 + var(--ground)); pointer-events: none; }
-.street::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: var(--ground);
-  border-top: 2px solid var(--ink);
-  background: repeating-linear-gradient(90deg, var(--line-2) 0 1px, transparent 1px 72px), var(--bg-3);
+/* The hero map: the background of the whole hero, an invented city seen at an angle. It is drawn by tools/hero-map.py.
+   The walk is routed around the words: the room left of the search box, the street just under it, the campus to its right.
+   --lift drops the map so the street sits right below the box, and haze keeps the city faint behind the text.
+   Without motion.js or with reduced motion it is a still map: the whole route, both places and "6 min walk". */
+.hero { --map-w: min(calc(176vw - 225px), 1460px); --lift: calc(48px - var(--map-w) * .1128); }
+.route-map, .map-haze { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.map-haze {
+  --side: max(0px, calc(50% - 1280px));
+  opacity: var(--map-strength);
+  mask-image:
+    linear-gradient(to top, transparent, #000 80px, #000 calc(var(--lift) + var(--map-w) * .26), transparent calc(var(--lift) + var(--map-w) * .4)),
+    linear-gradient(to right, transparent var(--side), #000 calc(var(--side) + 12vw), #000 calc(100% - var(--side) - 12vw), transparent calc(100% - var(--side))),
+    radial-gradient(ellipse calc(var(--map-w) * .34) 230px at 50% calc(100% - 285px), rgb(0 0 0 / .14) 45%, #000);
+  mask-composite: intersect;
 }
-.building, .prop { position: absolute; bottom: var(--ground); fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-.building { height: calc(var(--figure) * 2); overflow: visible; }
-.room { left: clamp(-10px, 2vw - 16px, 28px); }
-.campus { right: clamp(-12px, 2vw - 18px, 28px); }
-.campus-front { z-index: 3; }
-.building .wall { fill: var(--bg-2); stroke: none; }
-.building .col, .building .pillow { fill: var(--bg-2); }
-.building .roof { fill: var(--accent); }
-.building .sky { fill: var(--art-sky); }
-.building .poster { fill: var(--tone-potential); }
-.building .bed { fill: var(--art-fabric-leaf); }
-.building .shade { fill: var(--art-soft); }
-.building .hole { fill: var(--bg-3); }
-/* Lights: the lamp at home until the student leaves, campus once they arrive. */
-.building .light { fill: var(--accent); fill-opacity: 0; transition: fill-opacity 400ms ease; }
-.building .room-light { stroke: none; }
-.street[data-step="room"] .room-light { fill-opacity: .35; }
-.street:not([data-step]) .campus .light, .street[data-step="there"] .campus .light { fill-opacity: 1; }
+/* 47.8% is halfway between the room and the campus. */
+.map-world { position: absolute; left: 50%; bottom: var(--lift); width: var(--map-w); aspect-ratio: 2000 / 1200; transform: translateX(-47.8%); }
+.map-city, .map-route { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-city { overflow: visible; }
+.map-route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-route path { stroke-dasharray: 1; }
+.route-edge { stroke: var(--map-route-edge); stroke-width: 13; }
+.route-line { stroke: var(--map-route); stroke-width: 7; }
+.route-done { stroke: var(--map-done); stroke-width: 7; stroke-dashoffset: 1; }
 
-/* --at is how far along the walk each one stands, so a lamp comes on as the student reaches it. */
-.prop { left: calc(9% + var(--at) * 82%); transform: translateX(-50%); overflow: visible; }
-.prop-tree { height: calc(var(--figure) * 1.45); }
-.prop-tree.is-small { height: calc(var(--figure) * 1.1); }
-.prop-lamp { height: calc(var(--figure) * 1.6); }
-.prop .crown { fill: var(--art-hero-near); }
-.prop .lamp-head { fill: var(--art-soft); transition: fill 300ms ease; }
-.prop .lamp-beam { fill: var(--tone-potential); fill-opacity: 0; stroke: none; transition: fill-opacity 300ms ease; }
-.street:is([data-step="walk"], [data-step="there"]) .lamp-beam { fill-opacity: .28; transition-delay: calc(var(--trip) * var(--at)); }
-.street:is([data-step="walk"], [data-step="there"]) .lamp-head { fill: var(--tone-potential); transition-delay: calc(var(--trip) * var(--at)); }
+.map-stop { position: absolute; width: 14px; height: 10px; margin: -5px -7px; border: 3px solid var(--map-route); border-radius: 50%; background: var(--map-route-edge); }
+.map-stop.is-end { border-color: var(--badge-bg); }
+.stop-ring { position: absolute; left: 50%; top: 50%; width: 100px; height: 66px; margin: -33px -50px; border-radius: 50%; background: var(--map-route); opacity: 0; }
 
-.walker { position: absolute; left: 0; bottom: var(--ground); z-index: 2; width: calc(var(--figure) * .72); height: var(--figure); transform: translateX(calc(55vw - 50%)); }
-.street[data-step] .walker { transform: translateX(var(--from)); }
-.street:is([data-step="walk"], [data-step="there"]) .walker { animation: street-walk var(--trip) linear both; }
-@keyframes street-walk { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }
-.student { width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: opacity 260ms var(--ease-out); }
-.street[data-step="there"] .student { opacity: 0; }
-.st-leg { stroke: var(--ink); stroke-width: 6.5; }
-.st-leg.is-far { stroke: color-mix(in srgb, var(--ink) 68%, var(--bg-2)); }
-.st-shoe { fill: var(--tone-potential); stroke: var(--ink); stroke-width: 1.4; }
-.st-arm { stroke: var(--accent); stroke-width: 5.5; }
-.st-arm.is-near { stroke: color-mix(in srgb, var(--accent) 86%, #000); }
-.st-arm.is-far { stroke: color-mix(in srgb, var(--accent) 66%, #000); }
-.st-arm circle, .st-skin { fill: var(--art-wood-1); stroke: none; }
-.st-top { fill: var(--accent); }
-.st-bag { fill: var(--tone-medium); }
-.st-strap { stroke: var(--tone-medium); stroke-width: 2.6; }
-.st-hat { fill: var(--tone-potential); }
+/* Name tags stand on the two landmarks. */
+.map-tag { position: absolute; width: 0; height: 0; }
+.map-tag > span { position: absolute; bottom: 9px; left: 0; display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 999px; background: var(--bg-2); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; box-shadow: 0 2px 8px var(--map-lift); transform: translateX(-50%); transform-origin: 50% 100%; }
+.map-tag > span::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 0 0 3px 0; background: inherit; transform: rotate(45deg); z-index: -1; }
+.map-tag svg { width: 17px; height: 17px; fill: none; stroke: var(--accent-text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Walk cycle: 63 units of ground per 620ms at a figure height of 100, matched by WALK in motion.js.
-   Leg angles were solved from the foot path, so a planted foot stays still on the pavement. */
-.st-body, .st-leg, .st-shin, .st-foot, .st-arm, .st-fore { transform-box: view-box; }
-.st-leg { transform-origin: 32px 54px; }
-.st-shin { transform-origin: 32px 74px; }
-.st-foot { transform-origin: 32px 94px; }
-.st-arm { transform-origin: 33px 33px; }
-.st-fore { transform-origin: 33px 46px; transform: rotate(-16deg); }
-.street { --step: 620ms; }
-.street[data-step="walk"] :is(.st-leg, .st-shin, .st-foot) { animation: gait-thigh var(--step) linear infinite; }
-.street[data-step="walk"] .st-shin { animation-name: gait-shin; }
-.street[data-step="walk"] .st-foot { animation-name: gait-foot; }
-.street[data-step="walk"] .st-leg.is-far, .street[data-step="walk"] .st-leg.is-far :is(.st-shin, .st-foot) { animation-delay: calc(var(--step) / -2); }
-.street[data-step="walk"] .st-body { animation: gait-bob calc(var(--step) / 2) linear infinite; }
-.street[data-step="walk"] .st-arm { animation: gait-arm calc(var(--step) / 2) ease-in-out infinite alternate; }
-.street[data-step="walk"] .st-arm.is-far { animation-direction: alternate-reverse; }
-@keyframes gait-arm { from { transform: rotate(30deg); } to { transform: rotate(-26deg); } }
-@keyframes gait-thigh { 0% { transform: rotate(-28.0deg); } 6.25% { transform: rotate(-34.3deg); } 12.5% { transform: rotate(-29.0deg); } 18.75% { transform: rotate(-19.7deg); } 25% { transform: rotate(-10.3deg); } 31.25% { transform: rotate(-5.6deg); } 37.5% { transform: rotate(-3.7deg); } 43.75% { transform: rotate(-2.3deg); } 50% { transform: rotate(-0.2deg); } 56.25% { transform: rotate(1.0deg); } 62.5% { transform: rotate(-9.1deg); } 68.75% { transform: rotate(-23.5deg); } 75% { transform: rotate(-38.4deg); } 81.25% { transform: rotate(-49.3deg); } 87.5% { transform: rotate(-52.4deg); } 93.75% { transform: rotate(-46.2deg); } 100% { transform: rotate(-28.0deg); } }
-@keyframes gait-shin { 0% { transform: rotate(5.7deg); } 6.25% { transform: rotate(29.2deg); } 12.5% { transform: rotate(30.7deg); } 18.75% { transform: rotate(24.2deg); } 25% { transform: rotate(16.9deg); } 31.25% { transform: rotate(19.0deg); } 37.5% { transform: rotate(27.1deg); } 43.75% { transform: rotate(36.9deg); } 50% { transform: rotate(46.9deg); } 56.25% { transform: rotate(54.2deg); } 62.5% { transform: rotate(67.9deg); } 68.75% { transform: rotate(80.1deg); } 75% { transform: rotate(85.4deg); } 81.25% { transform: rotate(81.0deg); } 87.5% { transform: rotate(66.8deg); } 93.75% { transform: rotate(43.7deg); } 100% { transform: rotate(5.7deg); } }
-@keyframes gait-foot { 0% { transform: rotate(4.3deg); } 6.25% { transform: rotate(1.2deg); } 12.5% { transform: rotate(-1.7deg); } 18.75% { transform: rotate(-4.5deg); } 25% { transform: rotate(-6.6deg); } 31.25% { transform: rotate(-13.4deg); } 37.5% { transform: rotate(-23.3deg); } 43.75% { transform: rotate(-30.2deg); } 50% { transform: rotate(-27.6deg); } 56.25% { transform: rotate(-24.5deg); } 62.5% { transform: rotate(-36.8deg); } 68.75% { transform: rotate(-42.8deg); } 75% { transform: rotate(-40.7deg); } 81.25% { transform: rotate(-32.3deg); } 87.5% { transform: rotate(-21.5deg); } 93.75% { transform: rotate(-10.4deg); } 100% { transform: rotate(4.3deg); } }
-@keyframes gait-bob { 0% { transform: translateY(3.75px); } 12.5% { transform: translateY(3.56px); } 25% { transform: translateY(2.52px); } 37.5% { transform: translateY(1.23px); } 50% { transform: translateY(0.45px); } 62.5% { transform: translateY(0.64px); } 75% { transform: translateY(1.68px); } 87.5% { transform: translateY(2.97px); } 100% { transform: translateY(3.75px); } }
+/* As big as the map, so moving it by a percentage puts the dot on the route at any size. */
+.map-mover { position: absolute; inset: 0; transform: translate(52.5%, 77.2%); }
+.puck { position: absolute; display: none; }
+.puck-dot { position: absolute; width: 18px; height: 18px; margin: -9px; border: 3px solid var(--map-route-edge); border-radius: 50%; background: var(--accent-text); box-shadow: 0 3px 8px var(--map-lift); }
+.puck-beam { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; transform: scaleY(.65); }
+.puck-beam svg { display: block; fill: var(--map-route); fill-opacity: .42; }
 
-.walk-note { z-index: 4; }
-.walk-chip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 6px);
-  display: inline-flex;
-  gap: .35em;
-  padding: 2px 9px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r);
-  background: var(--bg-2);
-  color: var(--ink);
-  line-height: 20px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  transition: opacity 240ms var(--ease-out);
+.trip { position: absolute; top: 15px; left: 0; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--bg-2); color: var(--ink); font-size: 13px; line-height: 20px; white-space: nowrap; box-shadow: 0 2px 8px var(--map-lift); transform: translateX(-50%); }
+.trip b { font-weight: 600; }
+.trip-icons, .trip-names, .trip-roll { height: 20px; overflow: hidden; }
+.trip-icons svg { width: 16px; height: 20px; fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trip-steps, .trip-mins { display: grid; }
+.trip-time { display: flex; gap: 4px; color: var(--muted); }
+.is-live .puck { display: block; }
+.route-map:not(.is-live) .trip { padding: 4px 12px; }
+.route-map:not(.is-live) :is(.trip-icons, .trip-names) { display: none; }
+
+/* Tablets: the search box is a little narrower, so the campus still stands clear beside it. */
+@media (min-width: 640px) { .hero .search { max-width: min(640px, calc(var(--map-w) * .45 - 16px)); } }
+@media (max-width: 1000px) {
+  .route-edge { stroke-width: 17; }
+  .route-line, .route-done { stroke-width: 10; }
 }
-.street[data-step="room"] .walk-chip { opacity: 0; }
-.walk-roll { display: block; height: 20px; overflow: hidden; }
-.walk-mins { display: block; transform: translateY(-100px); }
-.walk-mins b { display: block; height: 20px; font-weight: 600; }
-.street:is([data-step="walk"], [data-step="there"]) .walk-mins { animation: walk-mins var(--trip) var(--ease-out) both; }
-@keyframes walk-mins { 0.0%, 16.7% { transform: translateY(0px); } 18.3%, 33.3% { transform: translateY(-20px); } 34.9%, 50.0% { transform: translateY(-40px); } 51.6%, 66.7% { transform: translateY(-60px); } 68.3%, 83.3% { transform: translateY(-80px); } 84.9%, 100.0% { transform: translateY(-100px); } }
-@media (max-width: 700px) { .prop.is-wide { display: none; } }
+/* Phones: the words fill the width, so the city stays behind them and the walk is left out (motion.js skips it too). */
+@media (max-width: 639px) {
+  .hero { --map-w: 860px; --lift: 0px; }
+  .hero-inner { padding-bottom: 20px; }
+  .map-haze { mask-image: linear-gradient(to top, transparent, #000 90px, rgb(0 0 0 / .35) 210px, transparent 350px); }
+  .route-map > .map-world { display: none; }
+}
+
+/* The cities follow straight on, so the first homes are in sight without much scrolling. */
+.hero + .section { padding-top: clamp(28px, 3vw, 40px); }
 
 .city-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 

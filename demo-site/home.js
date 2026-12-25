@@ -1,12 +1,10 @@
 import { COUNTRIES, CITIES, UNIVERSITIES, PROPERTIES, propertiesIn, propertyById, fromPrice, fromOldPrice } from "./data.js";
 import { $, mountChrome, propertyCard, wireSaveButtons, openEnquiry } from "./ui.js";
-import { citySkyline, heroLayer, loadPhotos } from "./art.js";
+import { citySkyline, loadPhotos } from "./art.js";
 import { setupMotion } from "./motion.js";
 
 mountChrome();
 await loadPhotos();
-
-$("#hero-sky").innerHTML = ["mid", "near"].map(heroLayer).join("");
 
 // The HTML already shows these numbers; this keeps them right if the data changes.
 const totals = [PROPERTIES.length, new Set(PROPERTIES.map(p => p.city)).size, Object.values(UNIVERSITIES).flat().length];

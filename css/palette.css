@@ -109,9 +109,17 @@
   --art-street:   var(--sand);
   --art-river:    #BFD3C6;
   --art-detail-2: #B9AA8F;         /* empty-state line art */
-  /* StayNear home hero: two skyline layers. */
-  --art-hero-mid:    #D5D8C4;      /* sand with a little green */
-  --art-hero-near:   #C3CEBA;      /* pale leaf */
+  /* StayNear home hero: the 3D city map (demo-site/images/hero-map.svg, drawn by tools/hero-map.py). */
+  --map-street: #FFFDF8;  --map-main: #FFE9BF;  --map-lot: #F0E5D2;  --map-path: #F3EAD3;
+  --map-park: #BFDDAE;    --map-tree: #6FA573;  --map-tree-light: #93C08A;
+  --map-water: #9AD3DC;   --map-water-light: #C6E9EC;  --map-water-deep: #6FB4C2;  --map-quay: #E2D3B8;
+  --map-wall: #F6E9D3;    --map-wall-side: #DFCBAC;    --map-window: #C9B28F;
+  --map-roof: #FFF8EA;    --map-roof-shade: #EADCC2;
+  --map-rose: #F2B49A;    --map-rose-shade: #DD977B;
+  --map-sand: #F4D6A4;    --map-sand-shade: #DFBB82;
+  --map-mark: #FFF3E6;    --map-mark-side: #E9C4AE;    --map-mark-roof: #EF7F5A;  --map-mark-roof-shade: #CF6341;
+  --map-shadow: rgb(92 70 40 / .17);
+  --map-route-edge: #FFFFFF;  --map-done: #B9A58C;  --map-route: #E8603C;  --map-lift: rgb(60 45 25 / .18);  --map-strength: .55;
 }
 
 /* ---- Dark theme ---- */
@@ -194,8 +202,16 @@
   --art-street:   #2C3B33;
   --art-river:    #23423A;
   --art-detail-2: #3A4B42;
-  --art-hero-mid:    #1F2F27;
-  --art-hero-near:   #273A30;
+  --map-street: #2E4038;  --map-main: #46584A;  --map-lot: #17231D;  --map-path: #35503F;
+  --map-park: #1D3D2C;    --map-tree: #2C5E42;  --map-tree-light: #3E7A55;
+  --map-water: #153E4B;   --map-water-light: #2C6675;  --map-water-deep: #0C2831;  --map-quay: #31443A;
+  --map-wall: #24342C;    --map-wall-side: #1B2822;    --map-window: #F6C979;
+  --map-roof: #33473D;    --map-roof-shade: #293B32;
+  --map-rose: #5F4236;    --map-rose-shade: #4C342B;
+  --map-sand: #514A36;    --map-sand-shade: #413C2C;
+  --map-mark: #E9C9A6;    --map-mark-side: #A97F63;    --map-mark-roof: #F28A66;  --map-mark-roof-shade: #C2603F;
+  --map-shadow: rgb(0 0 0 / .32);
+  --map-route-edge: #0D1410;  --map-done: #7E8D82;  --map-route: #FF8A63;  --map-lift: rgb(0 0 0 / .4);  --map-strength: .6;
 }
 
 /* Colour change when the user switches theme (js/theme.js adds the class for a moment). */

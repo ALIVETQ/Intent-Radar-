@@ -49,43 +49,6 @@ export function citySkyline(slug, name, n = 0) {
   return `<span class="art city-fill" aria-hidden="true"></span>`;
 }
 
-/* ---------- Home hero skyline ---------- */
-
-// Two generic skyline layers (middle, near), drawn in a 1600 x 200 panel with the baseline at y = 200.
-// Original block shapes only, no real buildings. Colours are palette tokens, so they follow the light and dark themes.
-const HERO_LAYERS = {
-  mid:  { fill: "var(--art-hero-mid)", count: 34, minW: 32, maxW: 70, minH: 58, maxH: 142 },
-  near: { fill: "var(--art-hero-near)", count: 44, minW: 22, maxW: 58, minH: 22, maxH: 88 },
-};
-
-function roof(rand, x, top, w, fill) {
-  const kind = rand();
-  if (kind < .22) return `<path d="M${x} ${top} L${(x + w / 2).toFixed(1)} ${(top - w * .32).toFixed(1)} L${x + w} ${top}Z" fill="${fill}"/>`;
-  if (kind < .32) return `<path d="M${(x + w * .2).toFixed(1)} ${top} A${(w * .3).toFixed(1)} ${(w * .3).toFixed(1)} 0 0 1 ${(x + w * .8).toFixed(1)} ${top}Z" fill="${fill}"/>`;
-  if (kind < .42) return rect((x + w / 2 - 1).toFixed(1), (top - 14).toFixed(1), 2, 14, fill);
-  return "";
-}
-
-export function heroLayer(name) {
-  const spec = HERO_LAYERS[name];
-  const rand = seeded(`hero-layer-${name}`);
-  let shapes = "";
-  let x = -6;
-  for (let i = 0; i < spec.count && x < 1606; i++) {
-    const w = +(spec.minW + rand() * (spec.maxW - spec.minW)).toFixed(1);
-    const h = +(spec.minH + rand() * (spec.maxH - spec.minH)).toFixed(1);
-    const top = +(200 - h).toFixed(1);
-    const left = +x.toFixed(1);
-    shapes += rect(left, top, w, h, spec.fill) + roof(rand, left, top, w, spec.fill);
-    if (name === "near" && rand() < .18) {
-      const r = 8 + rand() * 9;
-      shapes += `<circle cx="${(left + w + 2).toFixed(1)}" cy="${(200 - r * 1.1).toFixed(1)}" r="${r.toFixed(1)}" fill="${spec.fill}"/>`;
-    }
-    x += w + rand() * 6;
-  }
-  return `<svg class="sky-${name}" viewBox="0 0 1600 200" preserveAspectRatio="none" focusable="false">${shapes}</svg>`;
-}
-
 /* ---------- Room interiors (400 x 250) ---------- */
 
 // Five colour moods; each property starts on a different one so cards look distinct.

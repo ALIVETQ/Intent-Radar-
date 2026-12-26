@@ -22,42 +22,36 @@ Say: "Every lead is scored from what they did on the site, what they said on Wha
 
 Say: "Nothing is a black box. Every point comes from one rule, and a visa-granted student counts 1.2 times more because they are moving now."
 
-## (c) Switch to Radar (15 s)
-
-1. Click **RADAR** in the header, under the live indicator.
-
-Say: "Same data, as a radar. The closer to the middle, the hotter the lead. The coral blips in the middle are the ones to call today."
-
-## (d) A message from Neha (25 s)
+## (c) A message from Neha (25 s)
 
 1. Press **S**. Lead: **Neha Reddy**. Source: **WhatsApp**.
 2. Click **Try: visa approved**, which fills: "Is the room still available? I need to move in within 3 weeks, my visa just got approved."
 3. Press **Send**. Wait about 5 seconds while Gemini reads it.
 4. Point at the read-out: **READ BY: GEMINI**, `asked_housing yes`, `move_in_days 21`, `visa_status granted`.
-5. Point at her blip moving inward to Medium, and the toast top right: **score 31 → 46**.
+5. Point at her row moving up into Medium, and the toast top right: **score 31 → 46**.
 
 Say: "Gemini turned a casual message into fields, and the score moved on its own. No one typed anything into the CRM."
 
-## (e) Vikram books elsewhere (20 s)
+## (d) Vikram books elsewhere (20 s)
 
 1. Lead: **Vikram Singh**. Click **Try: booked elsewhere**: "Thanks but I've already booked a place elsewhere."
 2. Press **Send**.
-3. Watch the blip travel from the High ring to the outer Low ring with a coral trail, and the label **HIGH → LOW**. The toast says **score 100 → 0**, Low. The centre count drops from 5 to 4.
+3. Watch the row drop from High to the Low group. The toast says **score 100 → 0**, Low. The High count drops from 5 to 4.
 
 Say: "Losing a lead matters too. They drop out of the call list immediately, so nobody wastes a call."
 
-## (f) A brand-new number (25 s)
+## (e) A brand-new number (25 s)
 
 1. Lead: **New lead…**. Name: **Test Student**. Phone: **+919812345678**.
 2. Click **Try: offer and budget**: "Hi, I got my offer from King's College London for September. Do you have any rooms under £200 a week near campus? My dad is asking about the deposit."
 3. Press **Send**.
-4. Point at the read-out: university King's College London, city London, a monthly budget of about £865, parent yes, intake Sep 2027. A new blip pings into the Potential ring (score about 21), and the toast says **new lead**.
+4. Point at the read-out: university King's College London, city London, a monthly budget of about £865, parent yes, intake Sep 2027. A new row appears in the Potential group (score about 21), and the toast says **new lead**.
 
 Say: "A first message from a stranger becomes a scored lead with a budget and a university, and it is assigned to an owner straight away."
 
-## (g) A stage change (25 s)
+## (f) A stage change (25 s)
 
-1. Click **BOARD**, then click **Ananya Rao** (42, Medium).
+1. Click **Ananya Rao** (42, Medium).
 2. In the drawer's **Stage** rail, click **Visa granted**.
 3. Watch her score count from 42 to **99**, the phase change to **SCRAMBLING · ×1.2**, and her row move into the High group behind the drawer.
 
@@ -79,5 +73,5 @@ If n8n is down, step 4 says "Read by the built-in reader (n8n unavailable)". The
 
 - **The read-out says LOCAL RULES (webhook unavailable).** n8n did not answer within 10 seconds, so the page read the message with its built-in keyword rules and saved it itself. The demo still works. Say so, and carry on.
 - **The live indicator says STALE.** The page cannot reach Supabase. It keeps showing the last good data. Check the connection and press **Retry**.
-- **Something looks stuck.** Reload the page (Ctrl+R). Everything lives in Supabase, so a reload loses nothing. Add `#view=radar` to the address to come back to the radar.
+- **Something looks stuck.** Reload the page (Ctrl+R). Everything lives in Supabase, so a reload loses nothing.
 - **Reset the data after a rehearsal.** Every send and stage click writes real rows. Open the Supabase dashboard, go to **SQL Editor**, paste `supabase/demo-reset.sql`, and run it. This brings back the 15 leads and 69 events and removes everything else.

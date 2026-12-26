@@ -84,7 +84,6 @@
   --field-ink:     var(--forest);
   --field-muted:   var(--sage);      /* placeholders and counters inside fields */
   --positive-bar:  var(--coral);     /* breakdown bars for points gained */
-  --blip-ring:     var(--forest);    /* 1px ring so pale blips reach 3:1 on cream */
   --badge-bg:      var(--forest);    /* the "New" badge */
   --badge-ink:     var(--cream);
   --photo-fill:    var(--leaf);      /* city cards without a photo */
@@ -182,7 +181,6 @@
   --field-bg:      #0D0D0D;
   --field-ink:     #F1EADB;
   --field-muted:   #ABABA8;
-  --blip-ring:     transparent;  /* every tone already clears 3:1 on the dark page */
   --badge-bg:      #F1EADB;
   --badge-ink:     #000000;
 }

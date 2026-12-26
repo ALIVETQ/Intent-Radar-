@@ -7,7 +7,6 @@ import { STAGE_NAMES, stageClaim, claimAnswer } from "./stages.js";
 import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
 import { SOURCE_NAMES, sourceOf } from "./sources.js";
-import { createRadar } from "./radar.js";
 import { createQueueView } from "./queue-view.js";
 import { TABS, resultEvents, withOutcome } from "./queue.js";
 import { sendMessage, sendWebEvent, nextOwner } from "./signal.js";
@@ -37,7 +36,6 @@ const stateRetry = document.getElementById("board-state-retry");
 
 const board = createBoard(rowsEl);
 const boardSection = document.querySelector(".board");
-const radarSection = document.getElementById("radar");
 const viewButtons = document.querySelectorAll(".view-option");
 const toasts = document.getElementById("toasts");
 const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -73,10 +71,9 @@ const pendingStages = new Map();
 
 const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage, onClaim: answerClaim });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
-const radar = createRadar(document.getElementById("radar-stage"), { onOpen: (key, from) => openLead(key, from) });
 const queueView = createQueueView({ onOpen: openLead, onStep: handleStep, onTab: setQueueTab });
 const queueSection = document.getElementById("queue");
-const VIEWS = ["board", "radar", "queue"];
+const VIEWS = ["board", "queue"];
 let view = "board";
 let callResults = null;
 let resultsError = "";
@@ -150,7 +147,6 @@ function render(now = new Date()) {
   renderPipeline(pipelineBar, counts);
 
   board.render(inSource, filter, now, partners);
-  radar.render(inSource, filter);
   panel.syncLeads(items.map(i => i.lead));
   queueView.update({ items, eventsByPhone, partners, results: callResults, error: resultsError, canStep: canStep() }, now);
   show(skeletonEl, false);
@@ -214,9 +210,7 @@ function setView(next) {
   app.dataset.view = view;
   viewButtons.forEach(button => setAttr(button, "aria-pressed", String(button.dataset.view === view)));
   show(boardSection, view === "board");
-  show(radarSection, view === "radar");
   show(queueSection, view === "queue");
-  if (view === "radar") radar.show(); else radar.hideTip();
   if (view === "queue") {
     queueView.tick();
     load();

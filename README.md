@@ -1,6 +1,6 @@
 # Intent Radar
 
-Intent Radar tells a student-housing sales team which leads to call first. It reads each lead's web activity, call notes, WhatsApp messages and CRM stage, and sorts them into High, Medium, Potential and Low intent with a score and plain-English reasons. Messages are read by Gemini through n8n, every score is recomputed in the browser from the lead's events, and the board and radar update live every 4 seconds.
+Intent Radar tells a student-housing sales team which leads to call first. It reads each lead's web activity, call notes, WhatsApp messages and CRM stage, and sorts them into High, Medium, Potential and Low intent with a score and plain-English reasons. Messages are read by Gemini through n8n, every score is recomputed in the browser from the lead's events, and the board updates live every 4 seconds.
 
 All data is fake. This is a one-day demo build for a product-intern assignment. See `ARCHITECTURE.md` for the plan, `UI-DESIGN.md` for the visual spec and `DEMO.md` for the 3-minute demo script.
 
@@ -11,7 +11,7 @@ Plain HTML, CSS and JavaScript (ES modules). No framework, no build step, no npm
 ```
  Browser (static site on Vercel)
  ┌───────────────────────────────────────────────────────┐
- │ board / radar / drawer  ◀── scoring.js (pure, local)   │
+ │ board / queue / drawer  ◀── scoring.js (pure, local)   │
  │        ▲                                               │
  │        │ GET leads + events every 4s                   │
  │        │ POST rpc/intake_touch (every write)           │

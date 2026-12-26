@@ -278,32 +278,9 @@ Ping and sweep (no gradients: the sweep is a single hairline arm):
 
 The ping ring is an outline that scales and fades once. It is the only round outline besides the live dot and radar blips, and it is not a glow.
 
-## 7. The Radar view
+## 7. The Radar view (removed)
 
-The signature screen. A view switch in the page header (mono caps "BOARD" and "RADAR", the active one lime with a 2px underline) swaps the board for the radar. The choice is kept in the URL hash (`#view=radar`, combined with `lead=` when a drawer is open). The pipeline bar, numerals, filters and the signal console stay in place for both views.
-
-**Stage.** One SVG, `viewBox="0 0 800 800"`, square, at most 760px wide and centred. Text and blips sit in an HTML layer on top, positioned in the same 800-unit space with container units, so they render at real pixel sizes at any width.
-
-**Rings**, centred at (400, 400):
-
-| Bucket | Ring radius | Stroke | Label (top right of the ring) |
-|---|---|---|---|
-| High | 110 | `--lime` at 40% | HIGH 70+ |
-| Medium | 200 | `--line` | MEDIUM 40-69 |
-| Potential | 290 | `--line` | POTENTIAL 15-39 |
-| Low | 365 | `--line` | LOW 0-14 |
-
-The labels are built from `RULES.buckets`, mono caps 11px (9px on phones). The centre shows the High count in Newsreader 44px, lime, with "READY TO CALL" under it; on radars narrower than 520px the count drops to 20px and the caption is hidden.
-
-**Blips.** One button per lead, keyed by phone: a 6px circle in the bucket tone. Radius maps piecewise-linearly from the score (100 → 64, 70 → 110, 40 → 200, 15 → 290, 0 → 365) and is then held inside the lead's bucket band (6 units in from each ring), so overridden leads (a High under 70, or a booked-elsewhere Low with a high score) still sit in the right ring. The High band starts at 64 rather than at the centre so blips never cover the centre count. The angle is a stable FNV hash of the phone number; a new blip within 14 units of another is nudged 5 degrees at a time.
-
-**Labels and tooltip.** High blips always show the first name in Newsreader 14px beside them (to the left when the blip is in the right fifth of the radar). Other names show on hover or focus, and only High names show on touch screens. Hover or focus also shows one tooltip block (`--bg-2`, 1px `--line`, 4px radius): name, bucket and score, next action. Click or Enter opens the lead drawer.
-
-**Sweep.** A 1px lime line from the centre plus a 30-degree trailing wedge at 6% opacity, rotating once every 8 seconds. Each blip glints (scale 1.6 to 1 and an opacity pulse) as the sweep passes. The glint's `animation-delay` is computed once from the blip's angle against the same clock as the sweep, never per frame.
-
-**Live updates.** The SVG is never rebuilt. On each poll only changed blips move: the blip travels to its new place (transform, 700ms ease-out) while a 1px lime trail draws from the old position to the new and fades over 900ms. A bucket change shows "MEDIUM → HIGH" in lime beside the blip for 3 seconds. A new lead fades in with a lime ping ring. Filters fade non-matching blips to 12%.
-
-**Reduced motion.** The sweep stands still at 30 degrees, blips jump without travel or trail, and nothing glints.
+The Radar view was taken out of the product. The views are now Board and My queue. Mentions of the radar and its blips elsewhere in this file describe the original design.
 
 ## 8. Rules that stop the animation from breaking
 

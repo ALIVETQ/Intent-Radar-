@@ -40,7 +40,6 @@
       </nav>
       <nav class="views" aria-label="View">
         <button class="view-option label" type="button" data-view="board" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Board</button>
-        <button class="view-option label" type="button" data-view="radar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12l6-6"/></svg>Radar</button>
         <button class="view-option label" type="button" data-view="queue" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 0 0 5.500 5.500l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 6a2 2 0 0 1 2-2z"/></svg>My queue</button>
       </nav>
     </aside>
@@ -86,14 +85,14 @@
         <button class="link-button" type="button" data-retry>Retry</button>
       </p>
 
+      <p class="picker source-filter">
+        <label for="source-filter">Source</label>
+        <select id="source-filter"></select>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </p>
       <p id="filter-note" class="note" hidden>
         <span id="filter-note-text"></span>
         <button class="link-button" type="button" data-show-all>Show all leads</button>
-      </p>
-
-      <p class="source-filter">
-        <label class="label" for="source-filter">Source</label>
-        <select id="source-filter" class="field"></select>
       </p>
 
       <section class="board" aria-label="Leads ranked by intent">
@@ -111,37 +110,11 @@
 
       </section>
 
-      <section id="radar" class="radar-view" aria-label="Radar of leads by intent" hidden>
-        <div id="radar-stage" class="radar">
-          <svg class="radar-svg" viewBox="0 0 800 800" aria-hidden="true">
-            <circle class="ring ring-low" cx="400" cy="400" r="365" />
-            <circle class="ring ring-potential" cx="400" cy="400" r="290" />
-            <circle class="ring ring-medium" cx="400" cy="400" r="200" />
-            <circle class="ring ring-high" cx="400" cy="400" r="110" />
-            <g class="sweep">
-              <path class="sweep-wedge" d="M400 400 L217.5 83.9 A365 365 0 0 1 400 35 Z" />
-              <line class="sweep-line" x1="400" y1="400" x2="400" y2="35" />
-            </g>
-            <g id="radar-trails"></g>
-          </svg>
-          <div id="radar-labels"></div>
-          <div class="radar-center">
-            <span id="radar-count" class="radar-count">–</span>
-            <span class="label">Ready to call</span>
-          </div>
-          <div id="blips" class="blips"></div>
-          <div id="radar-tip" class="radar-tip" role="tooltip" hidden>
-            <span id="radar-tip-name" class="radar-tip-name"></span>
-            <span id="radar-tip-score" class="radar-tip-score num"></span>
-            <span id="radar-tip-action" class="radar-tip-action"></span>
-          </div>
-        </div>
-      </section>
-
       <section id="queue" class="queue" aria-label="My queue" hidden>
-        <p class="queue-picker">
-          <label class="label" for="queue-agent">Agent</label>
-          <select id="queue-agent" class="field"></select>
+        <p class="picker queue-picker">
+          <label for="queue-agent">Agent</label>
+          <select id="queue-agent"></select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </p>
         <div id="queue-main" hidden>
           <dl class="queue-stats" aria-label="Team results">

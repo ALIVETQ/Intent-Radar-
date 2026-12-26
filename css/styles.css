@@ -56,7 +56,7 @@ html, body { margin: 0; }
 
 body {
   min-height: 100vh;
-  background: radial-gradient(60% 50% at 70% 100%, var(--accent-soft), transparent 70%) fixed, var(--bg);
+  background: radial-gradient(60% 50% at 70% 100%, var(--page-glow), transparent 70%) fixed, var(--bg);
   color: var(--ink);
   color: var(--ink);
   font: 400 var(--fs-body)/1.5 var(--font-sans);

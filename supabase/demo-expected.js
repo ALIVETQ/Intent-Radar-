@@ -23,8 +23,8 @@ export const EXPECTED = {
   buckets: { High: 5, Medium: 4, Potential: 2, Low: 4 },
   sources: { counsellor: 4, platform: 2, referral: 2, direct: 4, search: 2, paid: 1 },
   tabs: {
-    Riya:  { to_call: ["Aarav Nair", "Ishita Banerjee"], connected: ["Sneha Kulkarni"], no_answer: [], call_later: [], booked: ["Karan Malhotra", "Zoya Khan"], lost: [] },
-    Kabir: { to_call: ["Vikram Singh"], connected: [], no_answer: ["Ananya Rao"], call_later: ["Meera Joshi"], booked: ["Priya Deshmukh"], lost: ["Tanvi Shah"] },
+    Riya:  { to_call: ["Aarav Nair", "Arjun Kapoor", "Ishita Banerjee", "Rahul Mehta"], connected: ["Sneha Kulkarni"], no_answer: [], call_later: [], booked: ["Karan Malhotra", "Zoya Khan"], lost: [] },
+    Kabir: { to_call: ["Dev Patel", "Neha Reddy", "Simran Gill", "Vikram Singh"], connected: [], no_answer: ["Ananya Rao"], call_later: ["Meera Joshi"], booked: ["Priya Deshmukh"], lost: ["Tanvi Shah"] },
   },
   stats: { averageFirstCallMs: 11 * 60_000, overdue: 0, booked: 3, bookedBySource: [["counsellor", 2], ["referral", 1]] },
 };

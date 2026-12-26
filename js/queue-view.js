@@ -3,7 +3,7 @@ import { sourceLabel, sourceName } from "./sources.js";
 import { TIMES } from "./times.js";
 import {
   AGENTS, LOST_REASONS, TABS, buildTabs, callChoices, createTimerWatch, durationText, followUpChoices,
-  isSoon, mainReason, queueStats, savedText, timerText, whenText,
+  isSoon, isStopped, mainReason, queueStats, savedText, timerText, whenText,
 } from "./queue.js";
 
 const AGENT_KEY = "queueAgent";
@@ -291,8 +291,9 @@ export function createQueueView({ onOpen, onStep, onTab }) {
     const message = toCall || entry.tries >= TIMES.noAnswerLimit ? action.message : null;
     setText(refs.message, message || "");
     refs.copy.hidden = !message;
-    refs.call.hidden = !toCall;
-    refs.contact.hidden = !toCall && !message;
+    // Someone who booked elsewhere or said no is listed, but not offered for a call.
+    refs.call.hidden = !toCall || isStopped(result);
+    refs.contact.hidden = refs.call.hidden && !message;
     const href = `tel:${lead.phone}`;
     if (refs.call.getAttribute("href") !== href) {
       refs.call.href = href;

@@ -1,5 +1,5 @@
-// The agent queue: who needs action now, how urgent it is, and the team's results. Pure functions, no page access.
-import { compareLeads, firstName } from "./scoring.js";
+// The agent queue: every lead in one tab, how urgent it is, and the team's results. Pure functions, no page access.
+import { compareBuckets, compareLeads, firstName } from "./scoring.js";
 import { sourceOf } from "./sources.js";
 import { TIMES } from "./times.js";
 
@@ -121,7 +121,7 @@ function actionFor({ lead, result, status, tries, qualifies, newMessage }) {
   return { title: result.nextAction.title, detail: "", message: result.nextAction.suggestedMessage };
 }
 
-const isStopped = result => result.flags.includes("stopped / booked elsewhere");
+export const isStopped = result => result.flags.includes("stopped / booked elsewhere");
 
 // The results that still count, newest first: corrections are left out, and so is whatever they cancelled.
 export function standingResults(rows) {
@@ -133,7 +133,7 @@ export function standingResults(rows) {
   return rows.filter(r => !r.step && !cancelled.has(Number(r.id))).sort((a, b) => Number(b.id) - Number(a.id));
 }
 
-// One lead's place in the queue: exactly one tab, or null when nobody has to act on it and nobody has yet.
+// One lead's place in the queue: exactly one tab. Without a result it is in To call, whatever its bucket.
 // rows are the lead's own call_results.
 export function queueEntry({ lead, result }, events, now = new Date(), rows = []) {
   const nowMs = new Date(now).getTime();
@@ -147,11 +147,10 @@ export function queueEntry({ lead, result }, events, now = new Date(), rows = []
   let tab = "to_call";
   if (lead.queue_status === "booked") tab = "booked";
   else if (status && !isDue) tab = status;
-  else if (!status && !qualifies && lead.queue_result_id == null) return null;
 
   let timer = { kind: "none" };
   if (tab === "to_call" && isDue) timer = timerFrom(dueAt, nowMs, true);
-  else if (tab === "to_call") {
+  else if (tab === "to_call" && !isStopped(result)) {
     const last = newest(events, isStudentMessage) || newest(events, e => e.source !== "crm");
     timer = timerFrom(new Date(last ? last.created_at : lead.created_at).getTime(), nowMs, qualifies && result.bucket === "High");
   } else if (dueAt !== null && tab !== "booked") timer = { kind: "until", dueAt };
@@ -169,6 +168,7 @@ export function queueEntry({ lead, result }, events, now = new Date(), rows = []
 }
 
 function urgency({ timer, tag, result }) {
+  if (isStopped(result)) return 5;
   if (timer.kind === "overdue") return 0;
   if (timer.kind === "countdown") return 1;
   if ((result.bucket === "High" && timer.kind === "waiting") || tag) return 2;
@@ -180,7 +180,8 @@ const dueFirst = (a, b) => (a.timer.dueAt ?? Infinity) - (b.timer.dueAt ?? Infin
 const newestFirst = (a, b) => b.newMessage - a.newMessage || savedAt(b) - savedAt(a);
 
 const ORDER = {
-  to_call: (a, b) => urgency(a) - urgency(b)
+  to_call: (a, b) => compareBuckets(a, b)
+    || urgency(a) - urgency(b)
     || (urgency(a) < 2 && a.timer.dueAt - b.timer.dueAt)
     || compareLeads(a, b),
   // Infinity - Infinity is NaN, which falls through to the newest result.
@@ -208,7 +209,6 @@ export function buildTabs(items, eventsByPhone, results, agent, now = new Date()
   for (const item of items) {
     const { phone, owner } = item.lead;
     const entry = queueEntry(item, eventsByPhone.get(phone) || [], now, rows.get(phone));
-    if (!entry) continue;
     entry.mine = owner === agent;
     if (entry.mine || entry.timer.kind === "overdue" || !AGENTS.includes(owner)) tabs[entry.tab].push(entry);
   }
@@ -343,7 +343,7 @@ export function queueStats(items, eventsByPhone, results, now = new Date()) {
 
   return {
     averageFirstCallMs: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
-    overdue: items.filter(i => queueEntry(i, eventsByPhone.get(i.lead.phone) || [], now)?.timer.kind === "overdue").length,
+    overdue: items.filter(i => queueEntry(i, eventsByPhone.get(i.lead.phone) || [], now).timer.kind === "overdue").length,
     booked: booked.length,
     bookedBySource: Object.entries(bySource).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
   };

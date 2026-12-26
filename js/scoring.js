@@ -199,10 +199,14 @@ function stopState(messages) {
   return { stop, stopped, reopened: !stopped };
 }
 
+export function compareBuckets(a, b) {
+  const rank = item => ["High", "Medium", "Potential", "Low"].indexOf(item.result.bucket);
+  return rank(a) - rank(b);
+}
+
 export function compareLeads(a, b) {
-  const rank = bucket => ["High", "Medium", "Potential", "Low"].indexOf(bucket);
   const time = item => (item.result.lastActivityAt ? new Date(item.result.lastActivityAt).getTime() : 0);
-  return rank(a.result.bucket) - rank(b.result.bucket)
+  return compareBuckets(a, b)
     || b.result.score - a.result.score
     || time(b) - time(a)
     || (a.lead.name || "").localeCompare(b.lead.name || "")

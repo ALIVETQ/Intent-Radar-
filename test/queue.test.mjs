@@ -51,12 +51,11 @@ describe("timer", () => {
 });
 
 describe("who is in the queue", () => {
-  test("High, Medium and fresh enquiries need action; quiet and stopped leads do not", () => {
-    assert.ok(entry(person(), [message(HOUR, URGENT)]));
-    assert.ok(entry(person({ lead_source: "counsellor" }), [message(HOUR, ASKED)]));
+  test("every lead without a result is in To call, also quiet and stopped ones", () => {
+    for (const events of [[message(HOUR, URGENT)], [message(60 * HOUR, ASKED)], []]) assert.equal(entry(person(), events).tab, "to_call");
     assert.equal(entry(person(), [message(HOUR, ASKED)]).action.title, "Reply today and ask for their move-in date");
-    assert.equal(entry(person(), [message(60 * HOUR, ASKED)]), null);
-    assert.equal(entry(person(), [message(HOUR, URGENT), message(MINUTE, { status: "booked_elsewhere" })]), null);
+    const stopped = entry(person(), [message(50 * HOUR, URGENT), message(30 * HOUR, { status: "booked_elsewhere" })]);
+    assert.deepEqual([stopped.tab, stopped.timer.kind, stopped.action.title], ["to_call", "none", "Close the lead, no further outreach"]);
   });
   test("overdue leads also show to the other agent, others do not", () => {
     const overdue = [person(), [message(HOUR, URGENT)]];
@@ -68,17 +67,19 @@ describe("who is in the queue", () => {
     const pair = [person({ owner: null }), [message(HOUR, ASKED)]];
     for (const agent of ["Riya", "Kabir"]) assert.equal(queueFor(agent, [pair]).length, 1);
   });
-  test("most urgent first: overdue, counting down, waiting High, fresh enquiry, the rest", () => {
+  test("High, Medium, Potential, Low; inside a group overdue, counting down, waiting, the rest", () => {
     const make = (name, events, extra) => [person({ name, phone: `+91981100${name.length}${events[0].id}`, ...extra }), events];
     const pairs = [
       make("medium", [message(50 * HOUR, ASKED)], { lead_source: "counsellor" }),
+      make("stopped", [message(HOUR, URGENT), message(MINUTE, { status: "booked_elsewhere" })]),
+      make("low", [message(60 * HOUR, ASKED)]),
       make("fresh", [message(HOUR, ASKED)]),
       make("waiting", [message(50 * HOUR, URGENT)]),
       make("soon", [message(5 * MINUTE, URGENT)]),
       make("late", [message(30 * MINUTE, URGENT)]),
       make("later", [message(HOUR, URGENT)]),
     ];
-    assert.deepEqual(queueFor("Riya", pairs).map(e => e.lead.name), ["later", "late", "soon", "waiting", "fresh", "medium"]);
+    assert.deepEqual(queueFor("Riya", pairs).map(e => e.lead.name), ["later", "late", "soon", "waiting", "medium", "fresh", "low", "stopped"]);
   });
   test("the main reason is never a penalty", () => {
     assert.equal(mainReason({ reasons: [{ label: "Bad", points: -40 }, { label: "Good", points: 5 }] }).label, "Good");
@@ -116,7 +117,6 @@ describe("moving between tabs", () => {
   });
   test("moved back or undone, the lead is in To call whatever its bucket", () => {
     const old = message(60 * HOUR, ASKED);
-    assert.equal(entry(person(), [old]), null);
     assert.equal(tabOf(person({ queue_status: null, queue_result_id: 9 }), [old]), "to_call");
   });
 
@@ -134,14 +134,15 @@ describe("moving between tabs", () => {
       assert.equal(at(80 * HOUR).tab, "to_call", "also when the page was closed for days");
     });
   }
-  test("a due lead is above fresh enquiries and waiting leads", () => {
+  test("a due lead comes first in its own group, never above a higher one", () => {
     const old = message(60 * HOUR, ASKED);
     const pairs = [
       [person({ phone: "+1", name: "fresh" }), [message(HOUR, ASKED)]],
       [person({ phone: "+2", name: "waiting" }), [message(50 * HOUR, URGENT)]],
       [after("call_later", [old], { ...due(0), phone: "+3", name: "due" }), [old]],
+      [person({ phone: "+4", name: "low" }), [message(50 * HOUR, ASKED)]],
     ];
-    assert.deepEqual(queueFor("Riya", pairs).map(e => e.lead.name), ["due", "waiting", "fresh"]);
+    assert.deepEqual(queueFor("Riya", pairs).map(e => e.lead.name), ["waiting", "fresh", "due", "low"]);
   });
   test("the page notices a timer reaching zero once, but not a changed time", () => {
     const watch = createTimerWatch();

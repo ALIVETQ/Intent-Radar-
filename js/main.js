@@ -119,12 +119,12 @@ function showBoardState(kind, text) {
 }
 
 function renderLive() {
-  let text = "Live · syncing";
+  let text = "Connecting";
   if (lastGoodAt) {
     const seconds = Math.max(0, Math.round((Date.now() - lastGoodAt) / 1000));
-    text = failing ? `Live · stale ${seconds}s` : `Live · synced ${seconds}s ago`;
+    text = failing ? `Not updating, last data ${seconds}s ago` : `Updated ${seconds}s ago`;
   } else if (failing) {
-    text = "Live · not connected";
+    text = "Not connected";
   }
   setClass(live, "is-stale", failing);
   if (liveText.textContent !== text) liveText.textContent = text;

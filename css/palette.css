@@ -231,3 +231,16 @@
   --focus-gap: var(--panel);
   --tone-medium-ink: var(--panel);
 }
+
+/* The score box in the light theme: a light card just darker than the page. Colour sits only in the bars; the numbers
+   are all forest green (9.9 here). Medium is a mid green, because leaf looks almost black beside the other bars. */
+:root:not([data-theme="dark"]) .pipeline {
+  --ink: var(--forest);
+  --muted: var(--sage);
+  --line: var(--sand);
+  --tone-medium: #6BA184;
+  --number: var(--forest);
+  --focus: var(--forest);
+  --focus-gap: var(--bg-3);
+  background: var(--bg-3);
+}

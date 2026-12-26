@@ -38,6 +38,10 @@
           <li><button class="filter" type="button" data-filter="Low" data-bucket="Low" aria-pressed="false"><span class="filter-name">Low</span><span class="filter-count num" data-count="Low"></span></button></li>
         </ul>
       </nav>
+      <div id="queue-nav" class="queue-nav" hidden>
+        <h2 id="queue-nav-label" class="label">Leads by call status</h2>
+        <div id="queue-tabs" class="filter-list" role="tablist" aria-orientation="vertical" aria-labelledby="queue-nav-label"></div>
+      </div>
       <nav class="views" aria-label="View">
         <button class="view-option label" type="button" data-view="board" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Board</button>
         <button class="view-option label" type="button" data-view="queue" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 0 0 5.500 5.500l1.500-2 4 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4.500 6a2 2 0 0 1 2-2z"/></svg>My queue</button>
@@ -124,7 +128,6 @@
             <div><dt class="label">Bookings by source</dt><dd id="q-by-source" class="queue-by-source"></dd></div>
           </dl>
           <p id="queue-upgrade" class="note" hidden>Follow-ups, Undo, Change time and Move back need one more setup step: run supabase/queue2.sql in the Supabase SQL Editor.</p>
-          <div id="queue-tabs" class="queue-tabs" role="tablist" aria-label="Queue tabs"></div>
           <p class="queue-status"><span id="queue-status" role="status"></span> <button id="queue-undo" class="button-quiet" type="button" hidden>Undo</button></p>
           <div id="queue-panel" role="tabpanel">
             <ol id="queue-rows" class="queue-rows"></ol>

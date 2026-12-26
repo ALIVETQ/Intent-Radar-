@@ -220,6 +220,8 @@ function setView(next) {
 
 function setQueueTab(tab) {
   queueView.setTab(tab);
+  // The tabs stay in sight while the list scrolls, so a new list starts from its top.
+  window.scrollTo(0, 0);
   writeHash({ tab });
 }
 

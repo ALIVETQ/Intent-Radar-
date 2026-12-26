@@ -130,13 +130,13 @@ export function createQueueView({ onOpen, onStep, onTab }) {
   let undoTimer = null;
 
   const tabButtons = Object.entries(TABS).map(([id, label]) => {
-    const node = el("button", "queue-tab");
+    const node = el("button", "filter");
     node.type = "button";
     node.id = `queue-tab-${id}`;
     node.dataset.tab = id;
     node.setAttribute("role", "tab");
     node.setAttribute("aria-controls", "queue-panel");
-    node.append(el("span", null, label), el("span", "queue-tab-count num"));
+    node.append(el("span", "filter-name", label), el("span", "filter-count num"));
     return node;
   });
   tabList.append(...tabButtons);
@@ -147,7 +147,7 @@ export function createQueueView({ onOpen, onStep, onTab }) {
   });
   tabList.addEventListener("keydown", e => {
     const at = tabButtons.indexOf(document.activeElement);
-    const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabButtons.length - 1 }[e.key];
+    const next = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: tabButtons.length - 1 }[e.key];
     if (next === undefined) return;
     e.preventDefault();
     const target = tabButtons[(next + tabButtons.length) % tabButtons.length];
@@ -473,6 +473,7 @@ export function createQueueView({ onOpen, onStep, onTab }) {
     if ($("queue").hidden) return;
 
     $("queue-main").hidden = !ready;
+    $("queue-nav").hidden = !ready;
     $("queue-upgrade").hidden = !ready || data.canStep;
     if (ready) {
       renderStats(now);

@@ -162,14 +162,14 @@ button { font: inherit; color: inherit; }
 .wordmark-mark { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
 .wordmark-dot { fill: var(--accent); stroke: none; }
 
-.filters { margin-top: var(--gutter); border-top: 1px solid var(--line); }
+.filters, .queue-nav { margin-top: var(--gutter); border-top: 1px solid var(--line); }
 
-.filters .label { padding: 28px 24px 12px; }
+.filters .label, .queue-nav .label { padding: 28px 24px 12px; }
 
 .filter-list { margin: 0; padding: 0; list-style: none; }
 
 /* Rows run edge to edge with a line between them. Colour is only the dot. */
-.filter-list li { border-bottom: 1px solid var(--line); }
+.filter-list li, .queue-nav .filter { border-bottom: 1px solid var(--line); }
 
 .filter {
   display: flex;
@@ -196,13 +196,21 @@ button { font: inherit; color: inherit; }
   background: var(--tone, var(--ink));
 }
 
+.queue-nav .filter::before { content: none; }
+
 .filter:hover { color: var(--ink); }
 
-.filter[aria-pressed="true"] { background: var(--rail-selected); color: var(--ink); font-weight: 600; }
+.filter:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--rail-selected); color: var(--ink); font-weight: 600; }
 
 .filter:focus-visible { outline-offset: -2px; box-shadow: none; }
 
 .filter-count { margin-left: auto; font-size: 20px; line-height: 1; }
+
+/* On a short laptop screen the views at the foot stay in sight. */
+@media (min-width: 1100px) and (max-height: 760px) {
+  .filter { padding-block: 12px; }
+  .filters .label, .queue-nav .label { padding-top: 20px; }
+}
 
 /* Page header */
 
@@ -1440,35 +1448,11 @@ body.has-drawer .toasts { right: calc(var(--drawer-w) + 16px); }
 
 /* My queue */
 
-.app[data-view="queue"] :is(.filters, .pipeline, .source-filter, #filter-note, .board-state:not(.is-error)) { display: none; }
+.app[data-view="queue"] :is(.filters, .pipeline, .source-filter, #filter-note, .board-state:not(.is-error)),
+.app:not([data-view="queue"]) .queue-nav,
+.queue-nav[hidden] { display: none; }
 
 .queue { container-type: inline-size; }
-.queue-tabs {
-  display: flex;
-  gap: 24px;
-  margin: 24px 0 0;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
-}
-.queue-tabs::-webkit-scrollbar { display: none; }
-.queue-tab {
-  flex: none;
-  min-height: 44px;
-  padding: 0 0 2px;
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  font: 500 var(--fs-field)/1.4 var(--font-sans);
-  color: var(--muted);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.queue-tab:hover { color: var(--ink); }
-.queue-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
-.queue-tab:focus-visible { outline-offset: -2px; box-shadow: none; }
-.queue-tab-count { margin-left: 6px; font-size: var(--fs-small); font-weight: 400; }
-
 /* Stays in sight, so Undo can be reached from any row. */
 .queue-status {
   position: sticky;
@@ -1616,9 +1600,10 @@ body.has-drawer .toasts { right: calc(var(--drawer-w) + 16px); }
   }
 
   .wordmark { padding: 0; }
-  .filters { margin-top: 0; border-top: 0; }
-  .filters .label { display: none; }
-  .filter-list { display: flex; }
+  .filters, .queue-nav { min-width: 0; margin-top: 0; border-top: 0; }
+  .filters .label, .queue-nav .label { display: none; }
+  .filter-list { display: flex; overflow-x: auto; }
+  .queue-nav .filter { width: auto; flex: none; border-bottom: 0; }
   .filter-list li { border-bottom: 0; }
   .filter-list li + li { border-left: 1px solid var(--line); }
   .filter { gap: 8px; padding: 8px 14px; font-size: var(--fs-body); }

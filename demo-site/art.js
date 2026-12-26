@@ -12,7 +12,7 @@ function seeded(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-// Every colour is a CSS variable from ../css/palette.css (--art-*), so the art follows the light and dark themes.
+// Every colour is a CSS variable from ../css/palette.css (--art-*), the only place colours are defined.
 const INK = "var(--art-line)";    // screens, lamp stands, small dark objects
 const GOLD = "var(--art-glow)";   // lamp glow, lit windows, the map pin and route (name kept for the helpers)
 const LEAF = "var(--art-leaf)";   // plants

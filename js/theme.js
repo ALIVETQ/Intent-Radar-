@@ -1,5 +1,5 @@
-// Light and dark theme, shared by Intent Radar and the StayNear demo site.
-// A small inline script in each page's <head> sets data-theme on <html> before first paint;
+// Light and dark theme for Intent Radar. The StayNear demo site is always light and only uses syncTheme.
+// A small inline script in the page's <head> sets data-theme on <html> before first paint;
 // this module wires the toggle buttons and keeps every open tab in step.
 
 const KEY = "theme";
@@ -17,7 +17,7 @@ function saved() {
 
 export const currentTheme = () => (root.dataset.theme === "dark" ? "dark" : "light");
 
-function syncButtons() {
+export function syncTheme() {
   const dark = currentTheme() === "dark";
   for (const button of document.querySelectorAll("[data-theme-toggle]")) {
     button.setAttribute("aria-pressed", String(dark));
@@ -39,20 +39,20 @@ function syncButtons() {
 }
 
 function apply(theme, animate) {
-  if (theme === currentTheme()) { syncButtons(); return; }
+  if (theme === currentTheme()) { syncTheme(); return; }
   if (animate) {
     root.classList.add("theme-switching");
     setTimeout(() => root.classList.remove("theme-switching"), 250);
   }
   root.dataset.theme = theme;
-  syncButtons();
+  syncTheme();
 }
 
 let wired = false;
 
 // Call after the toggle buttons are in the page. Safe to call more than once.
 export function initTheme() {
-  syncButtons();
+  syncTheme();
   if (wired) return;
   wired = true;
 
@@ -69,7 +69,7 @@ export function initTheme() {
     if (!saved()) apply(event.matches ? "dark" : "light", true);
   });
 
-  // The board and the demo site share this origin, so a choice made in one tab reaches the other.
+  // A choice made in one tab reaches the other open tabs.
   window.addEventListener("storage", event => {
     if (event.key === KEY && (event.newValue === "light" || event.newValue === "dark")) apply(event.newValue, true);
   });

@@ -92,8 +92,6 @@ svg { display: block; }
 .brand:hover { color: var(--ink); }
 
 .account { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-/* Shared with Intent Radar, which keeps its own corners. */
-.account .theme-toggle { border-radius: var(--r-pill); }
 .hello { font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; color: var(--muted); }
 
 .skip {

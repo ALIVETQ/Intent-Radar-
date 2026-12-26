@@ -123,7 +123,7 @@
   --map-route-edge: #FFFFFF;  --map-done: #B9A58C;  --map-route: #E8603C;  --map-lift: rgb(60 45 25 / .18);  --map-strength: .55;
 }
 
-/* ---- Dark theme ---- */
+/* ---- Dark theme: Intent Radar only. The demo site is always light, so photo, art and map colours have no dark values. ---- */
 :root[data-theme="dark"] {
   color-scheme: dark;
 
@@ -179,41 +179,6 @@
   --blip-ring:     transparent;  /* every tone already clears 3:1 on the dark page */
   --badge-bg:      #F1EADB;
   --badge-ink:     #000000;
-  --photo-fill:    #1F1F1F;
-  --photo-ink:     #F1EADB;
-  --photo-scrim:   rgba(0, 0, 0, .9);
-  --photo-scrim-2: rgba(0, 0, 0, .62);
-  --photo-tag-bg:  rgba(0, 0, 0, .8);
-  --photo-filter:  brightness(.9);
-
-  --art-wall-1: #1E1E1E;  --art-trim-1: #2B2B2B;  --art-floor-1: #141414;  --art-wood-1: #7A5E40;
-  --art-wall-2: #26241F;  --art-trim-2: #332F28;  --art-floor-2: #1C1A16;  --art-wood-2: #6E5539;
-  --art-wall-3: #1C1D1E;  --art-trim-3: #292A2B;  --art-floor-3: #131414;  --art-wood-3: #665440;
-  --art-wall-4: #21201C;  --art-trim-4: #2F2D27;  --art-floor-4: #171613;  --art-wood-4: #745938;
-  --art-wall-5: #24211F;  --art-trim-5: #302B27;  --art-floor-5: #1A1715;  --art-wood-5: #6A5438;
-  --art-fabric-leaf:    #5E9C77;
-  --art-fabric-coral:   #D9785A;
-  --art-fabric-mustard: #C9A04A;
-  --art-soft:     #CFC6B4;
-  --art-line:     #C9C1AF;
-  --art-glow:     #F28A66;
-  --art-leaf:     #7FB394;
-  --art-sky:      #26323A;
-  --art-sky-city: #34424B;
-  --art-ground:   #0D0D0D;
-  --art-street:   #2B2B2B;
-  --art-river:    #16303A;
-  --art-detail-2: #3D3D3D;
-  --map-street: #303030;  --map-main: #474540;  --map-lot: #0C0C0C;  --map-path: #333330;
-  --map-park: #14291C;    --map-tree: #23492F;  --map-tree-light: #326440;
-  --map-water: #0E2F3B;   --map-water-light: #235664;  --map-water-deep: #081D25;  --map-quay: #2E2E2C;
-  --map-wall: #222222;    --map-wall-side: #181818;    --map-window: #F6C979;
-  --map-roof: #323231;    --map-roof-shade: #272726;
-  --map-rose: #5F4236;    --map-rose-shade: #4C342B;
-  --map-sand: #514A36;    --map-sand-shade: #413C2C;
-  --map-mark: #E9C9A6;    --map-mark-side: #A97F63;    --map-mark-roof: #F28A66;  --map-mark-roof-shade: #C2603F;
-  --map-shadow: rgb(0 0 0 / .32);
-  --map-route-edge: #000000;  --map-done: #868686;  --map-route: #FF8A63;  --map-lift: rgb(0 0 0 / .4);  --map-strength: .6;
 }
 
 /* Colour change when the user switches theme (js/theme.js adds the class for a moment). */
@@ -223,7 +188,7 @@
   }
 }
 
-/* The theme button, shared by both apps: square corners, 40px target. */
+/* The theme button on the board: 40px target. */
 .theme-toggle {
   display: inline-grid;
   place-items: center;

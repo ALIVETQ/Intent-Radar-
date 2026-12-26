@@ -202,7 +202,7 @@ Photos must be royalty-free or your own. Never copy pictures from another compan
 
 ## Light and dark mode
 
-Both the board and the demo site have a sun/moon button in the header. Light is the default look. On a first visit the page follows the system setting (`prefers-color-scheme`); after a click the choice is saved in `localStorage` under `theme` and is shared by the board and the demo site, including tabs that are already open. A small script in each page's `<head>` sets `data-theme` on `<html>` before the first paint, so there is no flash of the wrong theme. All colours, including the illustrations, the favicon and the browser `theme-color`, come from `css/palette.css`; the dark values sit under `:root[data-theme="dark"]`.
+The board has a sun/moon button in the header. The demo site is always light. Light is the default look. On a first visit the page follows the system setting (`prefers-color-scheme`); after a click the choice is saved in `localStorage` under `theme` and reaches board tabs that are already open. A small script in the board's `<head>` sets `data-theme` on `<html>` before the first paint, so there is no flash of the wrong theme. All colours, including the illustrations, the favicon and the browser `theme-color`, come from `css/palette.css`; the dark values sit under `:root[data-theme="dark"]`.
 
 ## Configuration
 

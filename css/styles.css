@@ -488,6 +488,7 @@ button { font: inherit; color: inherit; }
 }
 
 .review-tag,
+.claim-tag,
 .outcome-tag {
   display: block;
   width: max-content;
@@ -499,7 +500,12 @@ button { font: inherit; color: inherit; }
   color: var(--negative);
 }
 .outcome-tag { border-color: currentColor; color: var(--ink); }
-.review-tag[hidden], .outcome-tag[hidden], .d-review[hidden] { display: none; }
+.claim-tag { width: fit-content; max-width: 100%; border-style: dashed; border-color: var(--muted); color: var(--ink); overflow-wrap: anywhere; }
+.review-tag[hidden], .outcome-tag[hidden], .claim-tag[hidden], .d-claim[hidden], .d-review[hidden] { display: none; }
+
+.d-claim { margin-top: 16px; }
+.d-claim .claim-tag { margin: 0 0 10px; }
+.d-claim .button { margin-right: 8px; }
 
 .d-review { margin: 12px 0 0; font-size: var(--fs-small); overflow-wrap: anywhere; }
 .d-review .review-tag { display: inline-block; margin: 0 6px 0 0; }

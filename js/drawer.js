@@ -1,10 +1,10 @@
 import {
-  REDUCED, STAGE_NAMES, el, setText, tween, relativeTime, formatPoints, subLine,
+  REDUCED, el, setText, tween, relativeTime, formatPoints, subLine,
   createTicks, litTicks, setTicks, lightTicks, copyText,
 } from "./ui.js";
 import { originRows } from "./sources.js";
+import { STAGES, STAGE_NAMES, stageEventTitle } from "./stages.js";
 
-const STAGES = ["new", "applied", "offer", "deposit_paid", "visa_granted"];
 const PHASES = {
   new: "Browsing", applied: "Browsing",
   offer: "Committing", deposit_paid: "Committing",
@@ -30,6 +30,7 @@ const FIELD_ORDER = [
   ["status", "Status"],
   ["intake", "Intake"],
   ["visa_status", "Visa"],
+  ["stage_claim", "Stage stated"],
 ];
 const STATUS_NAMES = { active: "Active", booked_elsewhere: "Booked elsewhere", not_interested: "Not interested" };
 const DAY_MS = 86_400_000;
@@ -50,6 +51,7 @@ function formatField(key, value) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (key === "move_in_days") return value <= 0 ? "Now" : `Within ${value} ${value === 1 ? "day" : "days"}`;
   if (key === "budget_gbp") return `£${pounds.format(value)}/mo`;
+  if (key === "stage_claim") return STAGE_NAMES[value] || String(value);
   if (key === "status") return STATUS_NAMES[value] || capitalise(String(value));
   return capitalise(String(value));
 }
@@ -60,10 +62,7 @@ const isWebEnquiry = event => String(event.request_id || "").startsWith("web-enq
 function eventTitle(event) {
   if (event.title) return event.title;
   if (isWebEnquiry(event)) return "Website enquiry";
-  if (event.source === "crm") {
-    const stage = event.fields && event.fields.stage;
-    return `Stage moved to ${STAGE_NAMES[stage] || stage || "a new stage"}`;
-  }
+  if (event.source === "crm") return stageEventTitle(event);
   return EVENT_TITLES[event.type] || capitalise(String(event.type || "Event").replace(/_/g, " "));
 }
 
@@ -89,7 +88,7 @@ function keyed(list, items, keyOf, create, update) {
   return added;
 }
 
-export function createDrawer({ onClose, onStage }) {
+export function createDrawer({ onClose, onStage, onClaim }) {
   const drawer = $("drawer");
   const scrim = $("scrim");
   const refs = {
@@ -98,6 +97,7 @@ export function createDrawer({ onClose, onStage }) {
     actionTitle: $("d-action-title"), actionDetail: $("d-action-detail"), message: $("d-message"),
     copy: $("d-copy"), copyLabel: $("d-copy-label"),
     phase: $("d-phase"), rail: $("d-rail"), stageNote: $("d-stage-note"),
+    claim: $("d-claim"), claimText: $("d-claim-text"), confirm: $("d-claim-confirm"), undo: $("d-claim-undo"),
     breakdown: $("d-breakdown"), total: $("d-total"), totalNote: $("d-total-note"),
     fieldsSource: $("d-fields-source"), fields: $("d-fields"),
     timeline: $("d-timeline"),
@@ -120,9 +120,9 @@ export function createDrawer({ onClose, onStage }) {
     return button;
   });
 
-  const state = { key: null, lit: 0, message: null, closeTimer: null, copyTimer: null, growTimer: null, drawTimer: null };
+  const state = { key: null, claim: null, lit: 0, message: null, closeTimer: null, copyTimer: null, growTimer: null, drawTimer: null };
 
-  function patch({ lead, result, partners, identities, results }, events, now, opening) {
+  function patch({ lead, result, claim, partners, identities, results }, events, now, opening) {
     if (drawer.dataset.bucket !== result.bucket) drawer.dataset.bucket = result.bucket;
 
     setText(refs.name, lead.name || lead.phone);
@@ -168,6 +168,10 @@ export function createDrawer({ onClose, onStage }) {
       const label = isCurrent ? `${STAGE_NAMES[STAGES[i]]}, current stage` : `Move to ${STAGE_NAMES[STAGES[i]]}`;
       if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
     });
+
+    state.claim = claim;
+    if (claim) setText(refs.claimText, claim.text);
+    refs.claim.hidden = !claim;
 
     setText(refs.outcome, result.outcome || "");
     refs.outcome.hidden = !result.outcome;
@@ -265,7 +269,7 @@ export function createDrawer({ onClose, onStage }) {
   }
 
   function patchTimeline(events, now, opening) {
-    const newestFirst = [...events].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const newestFirst = [...events].sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || Number(b.id) - Number(a.id) || 0);
     const added = keyed(refs.timeline, newestFirst, e => String(e.id),
       () => {
         const li = el("li", "event");
@@ -367,8 +371,20 @@ export function createDrawer({ onClose, onStage }) {
   }
 
   function setStageBusy(busy) {
-    steps.forEach(button => { button.disabled = busy; });
+    [...steps, refs.confirm, refs.undo].forEach(button => { button.disabled = busy; });
   }
+
+  // Saving disables the buttons, which drops focus: put it back, or on the current stage once they are gone.
+  async function answerClaim(action) {
+    if (!state.claim) return;
+    const { key } = state;
+    await onClaim(key, state.claim, action);
+    if (state.key !== key) return;
+    const next = refs.claim.hidden ? refs.rail.querySelector("[aria-current]") : refs[action];
+    next?.focus({ preventScroll: true });
+  }
+  refs.confirm.addEventListener("click", () => answerClaim("confirm"));
+  refs.undo.addEventListener("click", () => answerClaim("undo"));
 
   refs.copy.addEventListener("click", async () => {
     if (!state.message) return;

@@ -128,7 +128,8 @@ create table events (
 | `web` | `listing_view`, `room_saved`, `price_view`, `enquiry_started` | `fields` is `{}` |
 | `whatsapp` | `message` | `fields` holds the extracted fields below |
 | `call` | `call_note` | same extracted fields |
-| `crm` | `stage_change` | `fields` is `{"stage": "offer"}`; timeline only |
+| `crm` | `stage_change` | `fields` is `{"stage": "offer"}`; timeline only. An automatic move adds `auto: true`, `previous_stage` and `from_event`; Undo adds `undo_of` |
+| `crm` | `stage_confirmed` | an agent confirmed an automatic move; `fields` is `{"stage", "confirms"}` |
 
 **Extracted fields** (the `fields` JSON on `whatsapp` and `call` events). Every key is always present.
 
@@ -143,13 +144,15 @@ create table events (
   "objection": null,
   "status": "active",
   "intake": "Jan 2027",
-  "visa_status": "granted"
+  "visa_status": "granted",
+  "stage_claim": "visa_granted"
 }
 ```
 
 - `asked_housing`: boolean. The person asked about rooms, prices, areas, availability, how to book, or when to book.
 - `move_in_days`: integer days from the message date to move-in, or `null` if unknown.
 - `university`, `city`, `intake`, `visa_status`, `objection`: string or `null`.
+- `stage_claim`: the furthest stage the student clearly says is done (`"applied"`, `"offer"`, `"deposit_paid"`, `"visa_granted"`), or `null`. Missing on older events.
 - `budget_gbp`: monthly budget in pounds as an integer, or `null`.
 - `parent`: true if a parent or guardian is the one writing or speaking.
 - `status`: `"active"`, `"booked_elsewhere"` or `"not_interested"`.

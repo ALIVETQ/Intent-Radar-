@@ -1,8 +1,9 @@
-import { getLeads, getEvents, getPartners, getIdentities, getCallResults, intakeTouch, saveQueueResult, saveQueueStep } from "./db.js";
+import { getLeads, getEvents, getLeadWithEvents, getPartners, getIdentities, getCallResults, intakeTouch, saveQueueResult, saveQueueStep } from "./db.js";
 import { leadEvents, countAnonymousVisitors } from "./visitors.js";
 import { initTheme } from "./theme.js";
 import { scoreLead, messageContributions, compareLeads } from "./scoring.js";
-import { BUCKETS, STAGE_NAMES, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
+import { BUCKETS, createBoard, renderPipeline, renderSkeleton, odometer, showToast } from "./ui.js";
+import { STAGE_NAMES, stageClaim, claimAnswer } from "./stages.js";
 import { createDrawer } from "./drawer.js";
 import { createPanel } from "./panel.js";
 import { SOURCE_NAMES, sourceOf } from "./sources.js";
@@ -70,7 +71,7 @@ let eventsByPhone = new Map();
 let returnFocus = null;
 const pendingStages = new Map();
 
-const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage });
+const drawer = createDrawer({ onClose: closeDrawer, onStage: changeStage, onClaim: answerClaim });
 const panel = createPanel({ onMessage: handleMessage, onWeb: handleWeb });
 const radar = createRadar(document.getElementById("radar-stage"), { onOpen: (key, from) => openLead(key, from) });
 const queueView = createQueueView({ onOpen: openLead, onStep: handleStep, onTab: setQueueTab });
@@ -98,7 +99,7 @@ function rank(leads, now) {
   return leads
     .map(lead => {
       const events = eventsByPhone.get(lead.phone) || [];
-      return { lead, result: withOutcome(lead, scoreLead(lead, events, now, partners), events) };
+      return { lead, result: withOutcome(lead, scoreLead(lead, events, now, partners), events), claim: stageClaim(lead, events) };
     })
     .sort(compareLeads);
 }
@@ -292,6 +293,25 @@ async function changeStage(key, stage) {
   if (saved && saved.crm_stage !== stage && !failing) {
     drawer.showStageNote(`The database did not accept the move to ${label}. The stage is unchanged.`);
   }
+}
+
+// Confirm or Undo for a stage that moved automatically.
+async function answerClaim(key, claim, action) {
+  latestLoad += 1;
+  drawer.setStageBusy(true);
+  drawer.showStageNote("");
+  let note = "";
+  try {
+    // Someone may have moved the lead since this page last looked.
+    const fresh = await getLeadWithEvents(key);
+    if (!fresh.lead || stageClaim(fresh.lead, fresh.events)?.eventId !== claim.eventId) note = "This lead changed in the meantime. Nothing was saved.";
+    else await intakeTouch({ ...claimAnswer(claim, action), phone: key });
+  } catch (err) {
+    note = `Could not save that (${err.message}). The stage is unchanged.`;
+  }
+  await load();
+  drawer.setStageBusy(false);
+  if (note && drawer.key === key) drawer.showStageNote(note);
 }
 
 function setFilter(next) {

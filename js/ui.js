@@ -1,4 +1,5 @@
 import { sourceLabel } from "./sources.js";
+import { STAGE_NAMES } from "./stages.js";
 
 export const BUCKETS = ["High", "Medium", "Potential", "Low"];
 export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8,14 +9,6 @@ const SKELETON_ROWS = 6;
 const TICKS = 24;
 const TICK_STAGGER_MS = 12;
 const TICK_MS = 160;
-
-export const STAGE_NAMES = {
-  new: "New",
-  applied: "Applied",
-  offer: "Offer",
-  deposit_paid: "Deposit paid",
-  visa_granted: "Visa granted",
-};
 
 export function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -141,13 +134,15 @@ function createRow(key) {
   const name = el("span", "name");
   const source = el("span", "source-label");
   const sub = el("span", "sub");
+  const claim = el("span", "claim-tag");
+  claim.hidden = true;
   const review = el("span", "review-tag", "Needs review");
   review.hidden = true;
   const outcome = el("span", "outcome-tag");
   outcome.hidden = true;
   const flags = el("span", "flags");
   const leadCell = el("div", "cell-lead");
-  leadCell.append(name, source, sub, outcome, review, flags);
+  leadCell.append(name, source, sub, outcome, claim, review, flags);
 
   const bucket = el("span", "bucket-label");
   const score = el("span", "score num");
@@ -175,14 +170,14 @@ function createRow(key) {
   row.append(leadCell, intentCell, whyCell, stage, activity, owner, actionCell);
   return {
     row,
-    refs: { name, source, sub, outcome, review, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
+    refs: { name, source, sub, outcome, claim, review, flags, bucket, score, tickEls, reasons, stage, activity, owner, actionTitle },
     sig: {},
     lit: 0,
   };
 }
 
 
-function updateRow(entry, { lead, result }, now, animate, partners) {
+function updateRow(entry, { lead, result, claim }, now, animate, partners) {
   const { row, refs, sig } = entry;
 
   if (sig.bucket !== result.bucket) {
@@ -195,6 +190,8 @@ function updateRow(entry, { lead, result }, now, animate, partners) {
   setText(refs.source, sourceLabel(lead, partners));
   setText(refs.outcome, result.outcome || "");
   refs.outcome.hidden = !result.outcome;
+  setText(refs.claim, claim ? claim.text : "");
+  refs.claim.hidden = !claim;
   refs.review.hidden = !lead.needs_review;
   refs.review.title = lead.review_reason || "";
   const sub = subLine(lead);
@@ -230,7 +227,7 @@ function updateRow(entry, { lead, result }, now, animate, partners) {
   setText(refs.actionTitle, result.nextAction.title);
   if (refs.actionTitle.title !== result.nextAction.title) refs.actionTitle.title = result.nextAction.title;
 
-  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}${result.outcome ? `, ${result.outcome}` : ""}${lead.needs_review ? ", needs review" : ""}. Open details`;
+  const label = `${lead.name || lead.phone}, ${result.bucket}, score ${result.score}${result.outcome ? `, ${result.outcome}` : ""}${claim ? `, ${claim.text}` : ""}${lead.needs_review ? ", needs review" : ""}. Open details`;
   if (row.getAttribute("aria-label") !== label) row.setAttribute("aria-label", label);
 }
 

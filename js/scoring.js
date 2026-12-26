@@ -1,3 +1,4 @@
+import { isAutoStage } from "./stages.js";
 import { sourceOf, sourceReason } from "./sources.js";
 import { TIMES } from "./times.js";
 
@@ -231,6 +232,8 @@ export function scoreLead(lead, events, now = new Date(), partners = []) {
   const messages = [];
 
   for (const event of events) {
+    // An automatic stage move is nobody's activity. Its points come from lead.crm_stage.
+    if (isAutoStage(event)) continue;
     if (!newest || new Date(event.created_at) > new Date(newest)) newest = event.created_at;
     // A stage change is a staff action, so it does not keep the source points fresh.
     if (event.source !== "crm" && (!studentNewest || new Date(event.created_at) > new Date(studentNewest))) studentNewest = event.created_at;

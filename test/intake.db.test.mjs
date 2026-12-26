@@ -1,4 +1,4 @@
-// Runs supabase/schema.sql, part1.sql, queue.sql, queue2.sql and demo-reset.sql on a throwaway local Postgres. It never contacts Supabase.
+// Runs supabase/schema.sql, part1.sql, auto-stage.sql, queue.sql, queue2.sql and demo-reset.sql on a throwaway local Postgres. It never contacts Supabase.
 // Skipped unless embedded-postgres and pg are installed (see README). INTAKE_DB_MODULES can point to a folder that has them.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { extractFields } from "../js/signal.js";
+import { claimAnswer, stageClaim, stageEventTitle } from "../js/stages.js";
 import { EXPECTED, readDemo } from "../supabase/demo-expected.js";
 
 async function load(name) {
@@ -244,6 +246,126 @@ describe("intake_touch on a local database", { skip }, () => {
       const [a, b] = await Promise.all([touch({ ...WHATSAPP, phone: newPhone(), email }), touch({ ...WHATSAPP, phone: newPhone(), email }, n8n)]);
       assert.equal(a.lead_phone, b.lead_phone);
     }
+  });
+
+  // Everything below also runs with this version of intake_touch.
+  describe("supabase/auto-stage.sql", () => {
+    const say = (phone, fields, extra = {}) => touch({ ...WHATSAPP, phone, fields, ...extra });
+    const stage = async phone => (await lead(phone)).crm_stage;
+    const events = async phone => (await page.query("select * from events where lead_phone = $1 order by created_at, id", [phone])).rows;
+    const answer = async (phone, action) => touch({ ...claimAnswer(stageClaim(await lead(phone), await events(phone)), action), phone });
+
+    test("until it runs, a claim is saved and the stage stays", async () => {
+      const phone = newPhone();
+      assert.equal((await say(phone, { stage_claim: "offer" })).ok, true);
+      assert.deepEqual([await stage(phone), (await events(phone)).length], ["new", 1]);
+    });
+
+    test("it is part1's function with lines added and none changed", () => {
+      const body = name => { const sql = sqlFile(name).replace(/\r/g, ""); const at = sql.indexOf("create or replace function public.intake_touch"); return sql.slice(at, sql.indexOf("\n$$;", at)).split("\n"); };
+      const added = body("auto-stage.sql");
+      let next = 0;
+      for (const line of body("part1.sql")) {
+        next = added.indexOf(line, next) + 1;
+        assert.ok(next > 0, `missing: ${line}`);
+      }
+    });
+
+    test("it runs twice and changes no rows", async () => {
+      const all = async () => JSON.stringify([(await admin.query("select * from leads order by phone")).rows, (await admin.query("select * from events order by id")).rows]);
+      const before = await all();
+      await admin.query(sqlFile("auto-stage.sql"));
+      await admin.query(sqlFile("auto-stage.sql"));
+      assert.equal(await all(), before);
+    });
+
+    test("each stage in turn, with an automatic event after each message", async () => {
+      const phone = newPhone();
+      let previous_stage = "new";
+      for (const to of ["applied", "offer", "deposit_paid", "visa_granted"]) {
+        const { event_id } = await say(phone, { stage_claim: to });
+        assert.equal(await stage(phone), to);
+        const event = (await events(phone)).at(-1);
+        assert.deepEqual([event.source, event.type, event.lead_source, event.fields],
+          ["crm", "stage_change", null, { stage: to, auto: true, previous_stage, from_event: Number(event_id) }]);
+        previous_stage = to;
+      }
+      assert.equal((await events(phone)).length, 8);
+    });
+
+    test("a skipped stage, from a call note", async () => {
+      const phone = newPhone();
+      await touch({ source: "call", type: "call_note", text: "x", phone, fields: { stage_claim: "deposit_paid" } });
+      assert.equal(await stage(phone), "deposit_paid");
+      assert.equal((await events(phone)).at(-1).fields.previous_stage, "new");
+    });
+
+    test("never backwards, never for the same stage, never for anything unknown", async () => {
+      const phone = newPhone();
+      await say(phone, { stage_claim: "deposit_paid" });
+      for (const stage_claim of ["applied", "offer", "deposit_paid", "new", "enrolled", null, 5]) await say(phone, { stage_claim });
+      await touch({ ...WEB, phone, fields: { stage_claim: "visa_granted" } });
+      assert.equal(await stage(phone), "deposit_paid");
+      assert.equal((await events(phone)).filter(e => e.source === "crm").length, 1);
+    });
+
+    test("visa_status counts only when stage_claim is missing", async () => {
+      const [a, b, c] = [newPhone(), newPhone(), newPhone()];
+      await say(a, { visa_status: "granted" });
+      await say(b, { visa_status: "granted", stage_claim: null });
+      await say(c, { visa_status: "applied" });
+      assert.deepEqual([await stage(a), await stage(b), await stage(c)], ["visa_granted", "new", "new"]);
+    });
+
+    test("the questions and 'not yet' move nothing, read by the local reader", async () => {
+      const phone = newPhone();
+      for (const text of ["how much is the deposit?", "I have not got my visa yet"]) await say(phone, extractFields(text), { text });
+      assert.deepEqual([await stage(phone), (await events(phone)).length], ["new", 2]);
+    });
+
+    test("a repeated message never moves the stage twice, even after Undo or at the same moment", async () => {
+      const phone = newPhone();
+      await say(phone, {});
+      const again = { request_id: `auto-${phone}` };
+      await Promise.all([say(phone, { stage_claim: "offer" }, again), touch({ ...WHATSAPP, phone, fields: { stage_claim: "offer" }, ...again }, n8n)]);
+      assert.equal((await events(phone)).length, 3);
+      assert.equal((await answer(phone, "undo")).ok, true);
+      assert.equal((await say(phone, { stage_claim: "offer" }, again)).duplicate, true);
+      assert.deepEqual([await stage(phone), (await events(phone)).length], ["new", 4]);
+    });
+
+    test("two messages at once end on the furthest stage", async () => {
+      for (let i = 0; i < 10; i++) {
+        const phone = newPhone();
+        const email = `stage${i}@x.com`;
+        await say(phone, {}, { email });
+        await Promise.all([say(phone, { stage_claim: "visa_granted" }), touch({ ...WHATSAPP, email, fields: { stage_claim: "applied" } }, n8n)]);
+        assert.equal(await stage(phone), "visa_granted");
+      }
+    });
+
+    test("Confirm keeps the stage, Undo restores it, and both are in the timeline", async () => {
+      const phone = newPhone();
+      await say(phone, { stage_claim: "applied" });
+      await say(phone, { stage_claim: "offer" });
+      await answer(phone, "undo");
+      assert.equal(await stage(phone), "applied");
+      await answer(phone, "confirm");
+      assert.equal(await stage(phone), "applied");
+      const rows = await events(phone);
+      assert.equal(stageClaim(await lead(phone), rows), null);
+      assert.deepEqual(rows.filter(e => e.source === "crm").map(stageEventTitle), [
+        "Moved from New to Applied, student said so", "Moved from Applied to Offer, student said so",
+        "Undid the automatic move, back to Applied", "Confirmed: Applied"]);
+    });
+
+    test("if the move cannot be saved, the message is not saved either", async () => {
+      await admin.query("alter table events add constraint no_auto check (not (fields ? 'auto' and fields ->> 'stage' = 'offer')) not valid");
+      const phone = newPhone();
+      assert.equal((await say(phone, { stage_claim: "offer" })).code, "database_error");
+      assert.equal(await lead(phone), undefined);
+      await admin.query("alter table events drop constraint no_auto");
+    });
   });
 
   describe("supabase/queue.sql", () => {

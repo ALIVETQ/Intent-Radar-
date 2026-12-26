@@ -8,7 +8,7 @@ The workflow is in this folder as `intent-radar-intake.json`. That file is the s
 
 ## Import it
 
-1. `supabase/part1.sql` must have run in the Supabase project first.
+1. `supabase/part1.sql` must have run in the Supabase project first. Stages move automatically once `supabase/auto-stage.sql` has run too; the order of that file and this import does not matter.
 2. Open the workflow in n8n, delete its nodes, then choose **⋯ → Import from File** and pick `intent-radar-intake.json`.
 3. Open **Message a model** and select your Gemini credential.
 4. Save, and turn the workflow on.
@@ -37,12 +37,12 @@ The workflow is in this folder as `intent-radar-intake.json`. That file is the s
   "read": true,
   "fields": {
     "asked_housing": true, "move_in_days": 21, "university": null, "city": null, "budget_gbp": null,
-    "parent": false, "objection": null, "status": "active", "intake": null, "visa_status": "granted"
+    "parent": false, "objection": null, "status": "active", "intake": null, "visa_status": "granted", "stage_claim": "visa_granted"
   }
 }
 ```
 
-`fields` has all ten keys, with the types in `ARCHITECTURE.md` section 5. If Gemini failed, `read` is false and `fields` is empty, but the message is saved. `budget_gbp` is a monthly amount in pounds.
+`fields` has all eleven keys, with the types in `ARCHITECTURE.md` section 5. If Gemini failed, `read` is false and `fields` is empty, but the message is saved. `budget_gbp` is a monthly amount in pounds.
 
 When `ok` is true, n8n has already written the lead and the event, so the page only reloads its data and the read-out says `READ BY: GEMINI`. If the call fails, returns `ok: false`, or takes more than 10 seconds, the page reads the message with its local keyword rules and saves it itself with the same `request_id` (`READ BY: LOCAL RULES (webhook unavailable)`).
 
@@ -51,7 +51,7 @@ When `ok` is true, n8n has already written the lead and the event, so the page o
 1. **Webhook.** Method POST, path `intent-radar-intake`, respond "Using Respond to Webhook node", allowed origins `*`.
 2. **Save raw.** Stores the message in `intake_raw` before anything can fail.
 3. **Message a model.** Gemini with the extraction prompt. It is given today's date and asked for JSON only.
-4. **Build payload.** A Code node. It parses the reply, cleans the ten fields and picks an owner for a new lead.
+4. **Build payload.** A Code node. It parses the reply, cleans the eleven fields and picks an owner for a new lead.
 5. **Call intake_touch.** Saves the lead and the event together through the database function.
 6. **Respond to Webhook.** Returns the function's answer with `read` and `fields`.
 

@@ -58,6 +58,10 @@ The new tables (`partners`, `lead_identities`, `intake_raw`) have the same open 
 
 The n8n workflow is [n8n/intent-radar-intake.json](n8n/intent-radar-intake.json). It calls the same function with the page's `request_id`, so a slow run never saves a message twice. Import steps are in [n8n/README.md](n8n/README.md).
 
+## Stages that move by themselves
+
+When a message or call note clearly says a further stage is done ("I got my offer from UCL"), the lead moves there and the score changes at once. It never moves backwards. The board shows "Offer: student said so, not confirmed" until an agent presses Confirm or Undo in the drawer. Run `supabase/auto-stage.sql` once, after `part1.sql`, to turn this on. "I paid the deposit" alone is not enough, because it could be a room deposit.
+
 ## My queue
 
 The third view, "My queue", shows one agent's leads (Riya or Kabir) in six tabs: To call, Connected, No answer, Call later, Booked and Lost. Run `supabase/queue.sql` and then `supabase/queue2.sql` once in the Supabase SQL Editor, after `part1.sql`. With only the first one, the tabs and result buttons work, but follow-ups, Undo, Change time and Move back stay hidden. With neither, My queue says it needs setup. The board works either way.
@@ -129,7 +133,7 @@ node --test
 
 - `test/intake.test.mjs` covers source names, the shared `request_id` and the workflow in `n8n/intent-radar-intake.json`.
 - `test/queue.test.mjs` covers the queue: every move between tabs, the timers, the order and the team results.
-- `test/intake.db.test.mjs` runs `supabase/part1.sql`, `queue.sql`, `queue2.sql` and `demo-reset.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
+- `test/intake.db.test.mjs` runs `supabase/part1.sql`, `auto-stage.sql`, `queue.sql`, `queue2.sql` and `demo-reset.sql` on a throwaway local Postgres, never on Supabase. It is skipped unless its two packages are installed. To run it:
 
 ```
 npm install --no-save --no-package-lock embedded-postgres@17.12.0-beta.19 pg
@@ -153,7 +157,7 @@ These are simulated signals. In production, web events would come from the site 
 
 WhatsApp messages and call notes are read by Gemini through an n8n workflow. `N8N_WEBHOOK_URL` in `js/config.js` points at its production webhook.
 
-- The page posts `{phone, name, source, text}` to the webhook. n8n asks Gemini for the ten fields, saves the lead (if the number is new) and the event in Supabase, and answers `{ok, event_id, fields}`. The page then reloads its data and does not write anything itself. The read-out says `READ BY: GEMINI`.
+- The page posts `{phone, name, source, text}` to the webhook. n8n asks Gemini for the eleven fields, saves the lead (if the number is new) and the event in Supabase, and answers `{ok, event_id, fields}`. The page then reloads its data and does not write anything itself. The read-out says `READ BY: GEMINI`.
 - If the webhook fails, answers `ok: false`, or takes more than 10 seconds, the page reads the message with its local keyword rules (`js/signal.js`) and writes the event itself. The read-out says `READ BY: LOCAL RULES (webhook unavailable)`.
 - Set `N8N_WEBHOOK_URL` to `""` to use the local rules only.
 

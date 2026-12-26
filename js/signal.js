@@ -8,7 +8,7 @@ const MONTH_PATTERN = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun
 
 export const FIELD_KEYS = [
   "asked_housing", "move_in_days", "university", "city", "budget_gbp",
-  "parent", "objection", "status", "intake", "visa_status",
+  "parent", "objection", "status", "intake", "visa_status", "stage_claim",
 ];
 
 export const PHONE_PATTERN = /^\+\d{10,15}$/;
@@ -58,8 +58,23 @@ export const RULES = {
     [/\b(?:in|for|from|starting)\s+may\b|\bmay\s+(?:intake|start|20\d\d)\b/i, "May"],
   ],
   intakeYear: /\b(20\d\d)\b/,
-  visaGranted: /\bvisa\b[^.!?]{0,25}?\b(granted|approved|came through|came|received|arrived)\b|\b(?:got|received)\s+(?:my\s+|the\s+)?visa\b/i,
   visaApplied: /\bapplied\s+for\s+(?:my\s+|the\s+|a\s+)?visa\b|\bvisa\s+(?:applied|application)\b/i,
+  // How far the student says they are, read one clause at a time. When in doubt it is null: nobody's stage moves on a guess.
+  stage: {
+    clauses: /[.!;,:\n]+|(?<=\?)|\b(?:and|but|so|then|because|since)\b|(?=\b(?:do|can|could|is|are|how|where|which)\s+(?:you|i|we|there|the|much|many|long|soon)\b)/i,
+    question: /\?\s*$|^\s*(?:do|does|did|can|could|is|are|was|has|have you|have i|how|what|when|where|which|who|will|would|should)\b/i,
+    notDone: /\b(?:not|never|no|none|without|yet|if|unless|until|till|once|when|before|after|hop(?:e|es|ing|efully)|wish|pray(?:ing)?|plan(?:s|ning)?|expect(?:s|ed|ing)?|wait(?:ing)?|await(?:ing)?|pending|will|would|could|might|should|soon|tomorrow|going to|gonna|about to|try(?:ing)? to|(?:want|wants|need|needs|have|has) to|(?:want|need) (?:a|an|my|the)|may (?:be|get|have|not)|reject(?:ed|ion)?|refus(?:ed|al)|denied|declined|cancell?ed|withdrawn|revoked|expired|refund(?:ed)?)\b|n't\b|\b(?:have|has|had|did|do|is|was|ca|wo)nt\b|'ll\b/i,
+    someoneElse: /\b(?:friends?|room ?mates?|flat ?mates?|classmates?|cousins?|brothers?|sisters?)\b/i,
+    housing: /\b(?:rooms?|flats?|hostels?|accommodation|housing|studio|en-?suite|property|landlord|rent|holding|booking|places?|dorms?|halls?)\b/i,
+    // Checked from the furthest stage back.
+    visa: /\bvisa\s+(?:application\s+)?(?:(?:is|was|has|have|been|got|gets|now|just|also|finally|already|status)\s+)*(?:granted|approved|issued|stamped)\b|\bvisa\s+(?:(?:is|has|have|just|also|finally|already|now)\s+)*(?:came|come|arrived|received|here)\b|\b(?:got|received|have|hold)\s+(?:my\s+|the\s+|a\s+|our\s+)?(?:uk\s+|student\s+|study\s+)*visa\b(?!\s+(?:appointment|interview|application|letter|date|slot|fees?|question|issue|problem|refus|reject|form|doc))|\b(?:granted|approved|issued|given)\s+(?:me\s+)?(?:my\s+|the\s+|a\s+|our\s+)?(?:uk\s+|student\s+|study\s+)*visa\b/i,
+    deposit: /\b(?:paid|transferred|sent|submitted)\b.{0,40}\bdeposit\b|\bdeposit\b.{0,25}\b(?:paid|done|sent|cleared|transferred)\b/i,
+    university: /\b(?:universit(?:y|ies)|uni|college|tuition|cas|campus|course|admissions?)\b/i,
+    offer: /\b(?:got|have|'ve|received|accepted|hold|holding|with|given|made)\s+(?:me\s+)?(?:(?:an?|my|the|our|his|her|\d+|two|three)\s+)?(?:[a-z'-]+\s+){0,4}?(?:offers?|admission)\b|\b(?:offer|admission)(?:\s+letter)?\s+(?:(?:is|was|has|have|been|just|finally|already|got)\s+)*(?:came|come|received|arrived|confirmed|accepted|here)\b|\b(?:got|been|was|am|i'm)\s+(?:just\s+)?(?:accepted|admitted)\b|\bgot into\b/i,
+    notAnOffer: /\b(?:your|you|job|work|discount|cheaper|price|deal|on offer|special|scholarship|internship)\b/i,
+    applied: /\bapplied\s+(?:to|at)\b|\bapplied\b.*\b(?:masters?|msc|ma|mba|bsc|ba|phd|degree|ucas)\b|\bsubmitted\b.*\bapplications?\b/i,
+    notAnApplication: /\b(?:visa|job|work|loan|scholarship|internship|you|your)\b/i,
+  },
   universities: [
     { name: "King's College London", aliases: ["king's college london", "kings college london", "king's college", "kings college", "kcl"], city: "London" },
     { name: "UCL", aliases: ["university college london", "ucl"], city: "London" },
@@ -155,6 +170,24 @@ function readUniversity(text, known) {
   return { name: listed ? listed.name : best.name, city: best.city || (listed && listed.city) || null };
 }
 
+function readStage(text) {
+  const s = RULES.stage;
+  const namesUniversity = part => s.university.test(part) || Boolean(readUniversity(part, []));
+  const claims = part => {
+    if (s.visa.test(part)) return "visa_granted";
+    const housing = s.housing.test(part);
+    // "I paid the deposit" alone could be a room deposit, so the message must be about a university and not a room.
+    if (s.deposit.test(part) && !housing && (namesUniversity(part) || (namesUniversity(text) && !RULES.housing.test(text)))) return "deposit_paid";
+    if (s.offer.test(part) && !housing && !s.notAnOffer.test(part)) return "offer";
+    if (!housing && !s.notAnApplication.test(part) && (s.applied.test(part) || (/\bapplied\b/i.test(part) && namesUniversity(part)))) return "applied";
+    return null;
+  };
+  const stages = text.split(s.clauses)
+    .filter(part => part && !s.question.test(part) && !s.notDone.test(part) && !s.someoneElse.test(part))
+    .map(claims);
+  return ["visa_granted", "deposit_paid", "offer", "applied"].find(stage => stages.includes(stage)) || null;
+}
+
 function readIntake(text, now) {
   for (const [pattern, month] of RULES.intake) {
     if (!pattern.test(text)) continue;
@@ -173,8 +206,9 @@ export function extractFields(text, { universities = [], now = new Date() } = {}
   const cityWord = RULES.cities.find(city => new RegExp(`\\b${city}\\b`, "i").test(input));
   const objection = RULES.objections.find(([pattern]) => pattern.test(input));
   const status = RULES.status.find(([pattern]) => pattern.test(input));
+  const stage = readStage(input);
   let visa = null;
-  if (RULES.visaGranted.test(input)) visa = "granted";
+  if (stage === "visa_granted") visa = "granted";
   else if (RULES.visaApplied.test(input)) visa = "applied";
 
   return {
@@ -188,6 +222,7 @@ export function extractFields(text, { universities = [], now = new Date() } = {}
     status: status ? status[1] : "active",
     intake: readIntake(input, when),
     visa_status: visa,
+    stage_claim: stage,
   };
 }
 

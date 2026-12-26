@@ -34,7 +34,7 @@ describe("the three Try samples", () => {
 });
 
 describe("shape", () => {
-  test("always returns all ten keys with schema types", () => {
+  test("always returns all eleven keys with schema types", () => {
     for (const text of ["", "hello", SAMPLE_A, SAMPLE_B, SAMPLE_C]) {
       const f = read(text);
       assert.deepEqual(Object.keys(f).sort(), [...FIELD_KEYS].sort());
@@ -42,13 +42,13 @@ describe("shape", () => {
       assert.equal(typeof f.parent, "boolean");
       assert.ok(["active", "booked_elsewhere", "not_interested"].includes(f.status));
       for (const key of ["move_in_days", "budget_gbp"]) assert.ok(f[key] === null || Number.isInteger(f[key]), key);
-      for (const key of ["university", "city", "objection", "intake", "visa_status"]) assert.ok(f[key] === null || typeof f[key] === "string", key);
+      for (const key of ["university", "city", "objection", "intake", "visa_status", "stage_claim"]) assert.ok(f[key] === null || typeof f[key] === "string", key);
     }
   });
   test("an empty message gives the defaults", () => {
     assert.deepEqual(read(""), {
       asked_housing: false, move_in_days: null, university: null, city: null, budget_gbp: null,
-      parent: false, objection: null, status: "active", intake: null, visa_status: null,
+      parent: false, objection: null, status: "active", intake: null, visa_status: null, stage_claim: null,
     });
   });
 });

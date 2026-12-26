@@ -132,6 +132,13 @@ describe("n8n/intent-radar-intake.json", () => {
       assert.equal(out.payload.text, "hi");
     }
   });
+  test("stage_claim passes through only as one of the four stages, and stays missing when Gemini leaves it out", () => {
+    const fields = extra => run({ text: JSON.stringify({ asked_housing: true, ...extra }) }).payload.fields;
+    for (const stage of ["applied", "offer", "deposit_paid", "visa_granted"]) assert.equal(fields({ stage_claim: stage }).stage_claim, stage);
+    for (const odd of [null, "null", "new", "enrolled", true]) assert.equal(fields({ stage_claim: odd }).stage_claim, null);
+    assert.equal("stage_claim" in fields({}), false);
+    assert.match(node("Message a model").parameters.messages.values[0].content, /eleven keys[^]*stage_claim:/);
+  });
   test("every node is wired, and the webhook is the one the page calls", () => {
     const next = Object.values(connections).flatMap(c => c.main.flat()).map(c => c.node);
     assert.deepEqual([...next, "Webhook"].sort(), nodes.map(n => n.name).sort());

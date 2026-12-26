@@ -10,7 +10,7 @@
   min-height: 44px;
   padding: 10px 18px;
   border: 1px solid transparent;
-  border-radius: var(--r);
+  border-radius: var(--r-pill);
   font: 500 var(--fs-small)/1 var(--font-sans);
   cursor: pointer;
   text-decoration: none;
@@ -35,7 +35,7 @@
   height: 40px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--r);
+  border-radius: var(--r-pill);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -49,18 +49,18 @@
 .select, .input, .form input, .form textarea {
   width: 100%;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: 10px 18px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--r);
+  border-radius: var(--r-pill);
   background: var(--bg);
   color: var(--ink);
   font: inherit;
   font-size: 14px;
 }
 
-.select { appearance: none; padding-right: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.select { appearance: none; padding-right: 42px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 23px) 50%, calc(100% - 18px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .select option { background: var(--bg-2); color: var(--ink); }
-.form textarea { resize: vertical; min-height: 96px; }
+.form textarea { resize: vertical; min-height: 96px; border-radius: 22px; }
 .form input[aria-invalid="true"], .form textarea[aria-invalid="true"] { border-color: var(--negative); }
 .select:hover, .input:hover { border-color: var(--dim); }
 
@@ -112,16 +112,16 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 .chips li {
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: 1px solid var(--line-2);
-  border-radius: var(--r);
+  border-radius: var(--r-pill);
   background: var(--bg-2);
   color: var(--muted);
   font-size: 12px;
 }
 
 .flags { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; gap: 6px; }
-.flag { padding: 3px 8px; border-radius: var(--r); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-label); font-weight: 600; line-height: 1.4; }
+.flag { padding: 3px 10px; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-label); font-weight: 600; line-height: 1.4; }
 .flag.is-new { background: var(--badge-bg); color: var(--badge-ink); }
 
 .rating { display: inline-flex; flex: none; align-items: center; gap: 4px; font-weight: 600; }
@@ -205,7 +205,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 /* skeleton shown briefly while filters apply */
 .skeleton-card { pointer-events: none; }
 .skeleton-card .card-media, .skeleton-line { background: linear-gradient(90deg, var(--bg-3) 0, var(--line) 40%, var(--bg-3) 80%); background-size: 200% 100%; animation: shimmer 1.1s linear infinite; }
-.skeleton-line { height: 12px; border-radius: var(--r); }
+.skeleton-line { height: 12px; border-radius: var(--r-pill); }
 .skeleton-line.w60 { width: 60%; }
 .skeleton-line.w40 { width: 40%; height: 22px; }
 
@@ -236,14 +236,20 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .hero { position: relative; overflow: hidden; }
 /* ---------- Hero text ---------- */
 
-/* "near": the coral fill sweeps in from the left once. Two counter-moving layers keep the text still. */
-.hl { position: relative; display: inline-block; background: none; color: var(--ink); clip-path: inset(.1em 0 0 round var(--r)); }
-.hl-fill { position: absolute; inset: 0; overflow: hidden; padding: inherit; background: var(--accent); color: var(--accent-ink); animation: sweep-from-left 620ms var(--ease-out) 300ms both; }
-.hl-fill > span { display: block; animation: sweep-hold 620ms var(--ease-out) 300ms both; }
-@keyframes sweep-from-left { from { transform: translateX(-101%); } }
-@keyframes sweep-hold { from { transform: translateX(101%); } }
+/* "near" is a walking-trail sign: the painted tip shows which way to go. On load the words draw nearer, then the tip slides out, once. */
+.sign { position: relative; display: inline-block; padding: 0 .73em 0 .32em; color: var(--badge-ink); white-space: nowrap; }
+.sign svg { position: absolute; left: 0; top: 50%; width: 100%; height: 1em; margin-top: -.38em; overflow: visible; }
+.sign > span { position: relative; }
+.sign-plate { fill: var(--badge-bg); }
+.sign-tip { fill: var(--accent); animation: sign-point 520ms var(--ease-out) 380ms both; }
+.h-live, .h-hall { display: inline-block; }
+.h-live { animation: draw-near-right 800ms var(--ease-out) both; }
+.h-hall { animation: draw-near-left 800ms var(--ease-out) both; }
+@keyframes draw-near-right { from { transform: translateX(-.45em); } }
+@keyframes draw-near-left { from { transform: translateX(.45em); } }
+@keyframes sign-point { from { transform: translateX(-46px); } }
 
-.hero-inner { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: clamp(44px, 5vw, 60px) var(--gutter) calc(var(--map-w) * .0392 + 32px); text-align: center; }
+.hero-inner { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: clamp(44px, 5vw, 60px) var(--gutter) calc(var(--map-w) * .0392 + 54px); text-align: center; }
 .hero h1 { font-size: var(--fs-hero); line-height: .98; letter-spacing: -.035em; }
 /* Ink, not muted, so the subtitle keeps AA contrast where the map sits behind it. */
 .hero-sub { max-width: 560px; margin: 20px auto 0; color: var(--ink); font-size: 19px; line-height: 1.45; text-wrap: balance; }
@@ -256,7 +262,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   margin: 36px auto 0;
   padding: 6px;
   border: 1px solid var(--line-2);
-  border-radius: var(--r-card);
+  border-radius: var(--r-pill);
   background: var(--bg-2);
 }
 
@@ -274,7 +280,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
    The walk is routed around the words: the room left of the search box, the street just under it, the campus to its right.
    --lift drops the map so the street sits right below the box, and haze keeps the city faint behind the text.
    Without motion.js or with reduced motion it is a still map: the whole route, both places and "6 min walk". */
-.hero { --map-w: min(calc(176vw - 225px), 1460px); --lift: calc(48px - var(--map-w) * .1128); }
+.hero { --map-w: min(calc(176vw - 225px), 1460px); --lift: calc(41px - var(--map-w) * .1128); }
 .route-map, .map-haze { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .map-haze {
   --side: max(0px, calc(50% - 1280px));
@@ -282,7 +288,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   mask-image:
     linear-gradient(to top, transparent, #000 80px, #000 calc(var(--lift) + var(--map-w) * .26), transparent calc(var(--lift) + var(--map-w) * .4)),
     linear-gradient(to right, transparent var(--side), #000 calc(var(--side) + 12vw), #000 calc(100% - var(--side) - 12vw), transparent calc(100% - var(--side))),
-    radial-gradient(ellipse calc(var(--map-w) * .34) 230px at 50% calc(100% - 285px), rgb(0 0 0 / .14) 45%, #000);
+    radial-gradient(ellipse calc(var(--map-w) * .34) 230px at 50% calc(100% - 307px), rgb(0 0 0 / .14) 45%, #000);
   mask-composite: intersect;
 }
 /* 47.8% is halfway between the room and the campus. */
@@ -305,20 +311,56 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .map-tag > span::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 0 0 3px 0; background: inherit; transform: rotate(45deg); z-index: -1; }
 .map-tag svg { width: 17px; height: 17px; fill: none; stroke: var(--accent-text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* As big as the map, so moving it by a percentage puts the dot on the route at any size. */
-.map-mover { position: absolute; inset: 0; transform: translate(52.5%, 77.2%); }
-.puck { position: absolute; display: none; }
-.puck-dot { position: absolute; width: 18px; height: 18px; margin: -9px; border: 3px solid var(--map-route-edge); border-radius: 50%; background: var(--accent-text); box-shadow: 0 3px 8px var(--map-lift); }
-.puck-beam { position: absolute; left: -38px; top: -38px; width: 76px; height: 76px; transform: scaleY(.65); }
-.puck-beam svg { display: block; fill: var(--map-route); fill-opacity: .42; }
+/* As big as the map, so moving it by a percentage puts the student on the route at any size. */
+.map-mover { position: absolute; inset: 0; transform: translate(52.5%, 76.97%); }
 
-.trip { position: absolute; top: 15px; left: 0; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--bg-2); color: var(--ink); font-size: 13px; line-height: 20px; white-space: nowrap; box-shadow: 0 2px 8px var(--map-lift); transform: translateX(-50%); }
+/* The student: feet on the route, small enough to pass under the search box. */
+.walker { --tall: 46px; position: absolute; }
+.walker-spot { position: absolute; width: 34px; height: 16px; margin: -8px -17px; border: 3px solid var(--map-route); border-radius: 50%; background: var(--map-route-edge); box-shadow: 0 2px 6px var(--map-lift); }
+.walker-face { position: absolute; bottom: -2px; left: calc(var(--tall) * -.33); width: calc(var(--tall) * .72); height: var(--tall); transform-origin: 46% 100%; }
+.student { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1px var(--map-route-edge)) drop-shadow(0 0 1px var(--map-route-edge)); }
+.st-leg { stroke: var(--ink); stroke-width: 9; }
+.st-leg.is-far { stroke: color-mix(in srgb, var(--ink) 68%, var(--bg-2)); }
+.st-shoe { fill: var(--tone-potential); stroke: var(--tone-potential); stroke-width: 3; }
+.st-arm { stroke: var(--accent); stroke-width: 7.5; }
+.st-arm.is-near { stroke: color-mix(in srgb, var(--accent) 80%, #000); }
+.st-arm.is-far { stroke: color-mix(in srgb, var(--accent) 66%, #000); }
+.st-arm circle, .st-skin { fill: var(--art-wood-1); stroke: none; }
+.st-top { fill: var(--accent); stroke: var(--accent); stroke-width: 4; }
+.st-bag { fill: var(--tone-medium); stroke: var(--tone-medium); stroke-width: 3; }
+.st-hat { fill: var(--art-line); }
+
+/* Walk cycle: one full step covers .63 of the student's height. motion.js sets --step from the walking speed, so a planted
+   foot stays still on the street. The leg angles were solved from the path of the foot. */
+.st-body, .st-leg, .st-shin, .st-foot, .st-arm, .st-fore { transform-box: view-box; }
+.st-leg { transform-origin: 32px 54px; }
+.st-shin { transform-origin: 32px 74px; }
+.st-foot { transform-origin: 32px 94px; }
+.st-arm { transform-origin: 33px 33px; }
+.st-fore { transform-origin: 33px 46px; transform: rotate(-16deg); }
+/* Standing pose for the still map: mid-stride. */
+.st-leg.is-near { transform: rotate(-19deg); }
+.st-leg.is-far { transform: rotate(20deg); }
+.st-leg.is-far .st-shin { transform: rotate(12deg); }
+.is-live :is(.st-leg, .st-shin, .st-foot) { animation: gait-thigh var(--step) linear infinite; }
+.is-live .st-shin { animation-name: gait-shin; }
+.is-live .st-foot { animation-name: gait-foot; }
+.is-live .st-leg.is-far, .is-live .st-leg.is-far :is(.st-shin, .st-foot) { animation-delay: calc(var(--step) / -2); }
+.is-live .st-body { animation: gait-bob calc(var(--step) / 2) linear infinite; }
+.is-live .st-arm { animation: gait-arm calc(var(--step) / 2) ease-in-out infinite alternate; }
+.is-live .st-arm.is-far { animation-direction: alternate-reverse; }
+@keyframes gait-arm { from { transform: rotate(30deg); } to { transform: rotate(-26deg); } }
+@keyframes gait-thigh { 0% { transform: rotate(-28.0deg); } 6.25% { transform: rotate(-34.3deg); } 12.5% { transform: rotate(-29.0deg); } 18.75% { transform: rotate(-19.7deg); } 25% { transform: rotate(-10.3deg); } 31.25% { transform: rotate(-5.6deg); } 37.5% { transform: rotate(-3.7deg); } 43.75% { transform: rotate(-2.3deg); } 50% { transform: rotate(-0.2deg); } 56.25% { transform: rotate(1.0deg); } 62.5% { transform: rotate(-9.1deg); } 68.75% { transform: rotate(-23.5deg); } 75% { transform: rotate(-38.4deg); } 81.25% { transform: rotate(-49.3deg); } 87.5% { transform: rotate(-52.4deg); } 93.75% { transform: rotate(-46.2deg); } 100% { transform: rotate(-28.0deg); } }
+@keyframes gait-shin { 0% { transform: rotate(5.7deg); } 6.25% { transform: rotate(29.2deg); } 12.5% { transform: rotate(30.7deg); } 18.75% { transform: rotate(24.2deg); } 25% { transform: rotate(16.9deg); } 31.25% { transform: rotate(19.0deg); } 37.5% { transform: rotate(27.1deg); } 43.75% { transform: rotate(36.9deg); } 50% { transform: rotate(46.9deg); } 56.25% { transform: rotate(54.2deg); } 62.5% { transform: rotate(67.9deg); } 68.75% { transform: rotate(80.1deg); } 75% { transform: rotate(85.4deg); } 81.25% { transform: rotate(81.0deg); } 87.5% { transform: rotate(66.8deg); } 93.75% { transform: rotate(43.7deg); } 100% { transform: rotate(5.7deg); } }
+@keyframes gait-foot { 0% { transform: rotate(4.3deg); } 6.25% { transform: rotate(1.2deg); } 12.5% { transform: rotate(-1.7deg); } 18.75% { transform: rotate(-4.5deg); } 25% { transform: rotate(-6.6deg); } 31.25% { transform: rotate(-13.4deg); } 37.5% { transform: rotate(-23.3deg); } 43.75% { transform: rotate(-30.2deg); } 50% { transform: rotate(-27.6deg); } 56.25% { transform: rotate(-24.5deg); } 62.5% { transform: rotate(-36.8deg); } 68.75% { transform: rotate(-42.8deg); } 75% { transform: rotate(-40.7deg); } 81.25% { transform: rotate(-32.3deg); } 87.5% { transform: rotate(-21.5deg); } 93.75% { transform: rotate(-10.4deg); } 100% { transform: rotate(4.3deg); } }
+@keyframes gait-bob { 0% { transform: translateY(3.75px); } 12.5% { transform: translateY(3.56px); } 25% { transform: translateY(2.52px); } 37.5% { transform: translateY(1.23px); } 50% { transform: translateY(0.45px); } 62.5% { transform: translateY(0.64px); } 75% { transform: translateY(1.68px); } 87.5% { transform: translateY(2.97px); } 100% { transform: translateY(3.75px); } }
+
+.trip { position: absolute; top: 13px; left: 0; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 999px; background: var(--bg-2); color: var(--ink); font-size: 13px; line-height: 20px; white-space: nowrap; box-shadow: 0 2px 8px var(--map-lift); transform: translateX(-50%); }
 .trip b { font-weight: 600; }
 .trip-icons, .trip-names, .trip-roll { height: 20px; overflow: hidden; }
 .trip-icons svg { width: 16px; height: 20px; fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .trip-steps, .trip-mins { display: grid; }
 .trip-time { display: flex; gap: 4px; color: var(--muted); }
-.is-live .puck { display: block; }
 .route-map:not(.is-live) .trip { padding: 4px 12px; }
 .route-map:not(.is-live) :is(.trip-icons, .trip-names) { display: none; }
 
@@ -337,7 +379,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 }
 
 /* The cities follow straight on, so the first homes are in sight without much scrolling. */
-.hero + .section { padding-top: clamp(28px, 3vw, 40px); }
+.hero + .section { padding-top: 28px; }
+@media (min-width: 640px) { .hero + .section { padding-top: 18px; } }
 
 .city-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
@@ -395,8 +438,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .toolbar .select { width: auto; min-width: 190px; }
 .filter-toggle { display: none; }
 
-.view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line-2); border-radius: var(--r); }
-.view-toggle button { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 2px; background: transparent; color: var(--muted); font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; cursor: pointer; }
+.view-toggle { display: inline-flex; padding: 3px; border: 1px solid var(--line-2); border-radius: var(--r-pill); }
+.view-toggle button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--muted); font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; cursor: pointer; }
 .view-toggle [aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
 .listing-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
@@ -436,7 +479,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .tile:hover .art, .tile:hover .media-photo { transform: scale(1.04); }
 .tile-0 { grid-row: span 2; }
 .tile-3 { grid-column: span 2; }
-.tile-count { position: absolute; right: 12px; bottom: 12px; z-index: 1; padding: 3px 8px; border-radius: var(--r); background: var(--bg-2); color: var(--ink); }
+.tile-count { position: absolute; right: 12px; bottom: 12px; z-index: 1; padding: 3px 10px; border-radius: var(--r-pill); background: var(--bg-2); color: var(--ink); }
 
 .property-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: start; }
 .block { padding-block: 36px; border-top: 1px solid var(--line-2); }
@@ -653,7 +696,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .presenter-score[data-bucket="Potential"] { --tone: var(--tone-potential); --tone-ink: var(--tone-potential-ink); }
 .presenter-score[data-bucket="Low"]       { --tone: var(--tone-low);       --tone-ink: var(--tone-low-ink); }
 .presenter-score strong { color: var(--tone, var(--ink)); }
-.presenter-score .label { padding: 0 6px; border-radius: var(--r); background: var(--tone, transparent); color: var(--tone-ink, var(--muted)); font-weight: 600; }
+.presenter-score .label { padding: 0 10px; border-radius: var(--r-pill); background: var(--tone, transparent); color: var(--tone-ink, var(--muted)); font-weight: 600; }
 /* Flags are not buckets: neutral by default, gold only for urgent, coral for stopped. */
 .presenter-body .chips li { border-color: var(--line-2); background: transparent; color: var(--muted); }
 .presenter-body .chips li.is-hot { border-color: var(--accent); color: var(--accent-text); }
@@ -670,9 +713,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 /* ---------- Responsive ---------- */
 
 @media (max-width: 960px) {
+  .city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how, .quotes { grid-template-columns: minmax(0, 1fr); }
   .quotes li:first-child { grid-row: auto; }
-  .city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .listing-layout, .property-layout { grid-template-columns: minmax(0, 1fr); }
   .booking { position: static; }
   .filter-toggle { display: inline-flex; }
@@ -711,6 +754,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
     gap: 12px;
     padding: 12px var(--gutter) max(12px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line-2);
+    border-radius: var(--r-card) var(--r-card) 0 0;
     background: var(--bg-2);
   }
 
@@ -725,7 +769,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   .tile-3 { grid-column: span 2; }
   .cards[data-view="list"] .card { flex-direction: column; }
   .cards[data-view="list"] .card-media { flex: none; min-height: 190px; }
-  .search { flex-direction: column; }
+  .search { flex-direction: column; border-radius: 31px; }
   .search-icon { top: 31px; }
   .toolbar { width: 100%; }
   .toolbar .select { flex: 1; min-width: 0; }

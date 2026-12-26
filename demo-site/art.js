@@ -136,7 +136,7 @@ export function mapArt(property, university, miles) {
     <rect width="640" height="240" fill="var(--art-ground)"/>${streets}
     <path d="M0 200 C120 170 220 230 360 196 S560 150 640 176" stroke="var(--art-river)" stroke-width="22" fill="none"/>
     <path d="M${px} ${py} Q${(px + ux) / 2} ${Math.min(py, uy) - 30} ${ux} ${uy}" stroke="${GOLD}" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/>
-    <rect x="${ux - 8}" y="${uy - 8}" width="16" height="16" rx="2" fill="${INK}"/>
+    <rect x="${ux - 8}" y="${uy - 8}" width="16" height="16" rx="8" fill="${INK}"/>
     <path d="M${px} ${py + 2} c-10 -14 -14 -20 -14 -28 a14 14 0 0 1 28 0 c0 8 -4 14 -14 28z" fill="${GOLD}"/><circle cx="${px}" cy="${py - 26}" r="5" fill="${INK}"/></svg>`;
 }
 

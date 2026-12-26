@@ -27,8 +27,10 @@
   --fs-title: 44px;
   --fs-hero: clamp(44px, 7.4vw, 88px);
 
-  --r: 4px;
-  --r-card: 8px;
+  /* Curves: things you press or type in are pills, small boxes use --r, cards and panels use --r-card. */
+  --r-pill: 999px;
+  --r: 14px;
+  --r-card: clamp(18px, 2.4vw, 24px);
 
   --ease-out:    cubic-bezier(.2, .8, .2, 1);
   --t-fast: 140ms;

@@ -29,7 +29,7 @@ svg { display: block; }
 
 ::selection { background: var(--accent); color: var(--accent-ink); }
 
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-gap); border-radius: var(--r); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-gap); border-radius: 6px; }
 
 .visually-hidden {
   position: absolute;
@@ -45,13 +45,6 @@ svg { display: block; }
   font: 500 var(--fs-label)/1.4 var(--font-sans);
   letter-spacing: .01em;
   color: var(--muted);
-}
-
-.highlight {
-  padding: 0 .15em;
-  border-radius: var(--r);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .muted { color: var(--muted); }
@@ -99,6 +92,8 @@ svg { display: block; }
 .brand:hover { color: var(--ink); }
 
 .account { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+/* Shared with Intent Radar, which keeps its own corners. */
+.account .theme-toggle { border-radius: var(--r-pill); }
 .hello { font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; color: var(--muted); }
 
 .skip {
@@ -107,7 +102,7 @@ svg { display: block; }
   top: -60px;
   z-index: 60;
   padding: 10px 14px;
-  border-radius: var(--r);
+  border-radius: var(--r-pill);
   background: var(--accent);
   color: var(--accent-ink);
 }

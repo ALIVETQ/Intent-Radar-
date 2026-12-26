@@ -3,16 +3,16 @@
 
 const still = matchMedia("(prefers-reduced-motion: reduce), (max-width: 639px)");
 
-// The hero map: the route draws itself from the room to campus, then a location dot walks it with live directions.
+// The hero map: the route draws itself from the room to campus, then a student walks it with live directions.
 // Every part shares one looping timeline, so they stay in step. The route and pins come from tools/hero-map.py.
-const LOOP = 17000;
-const DRAWN = 0.1;      // the route has finished drawing
-const LEAVE = 0.13;
-const ARRIVE = 0.82;
+const LOOP = 26000;
+const DRAWN = 0.07;     // the route has finished drawing
+const LEAVE = 0.085;
+const ARRIVE = 0.86;
 const FADE = 0.96;
 const TURNS = [0.58, 0.934];   // how far along the route the bridge ends and the turn comes
 const SAMPLES = 90;
-const TILT = 0.65;     // the city is seen at an angle, so the direction beam lies flat on the street
+const STRIDE = 0.63;    // how far one full step carries the student, as a part of their height
 const ROLL = 0.006;     // how long a number or direction takes to roll over
 
 const onWalk = t => LEAVE + (ARRIVE - LEAVE) * t;
@@ -35,18 +35,15 @@ function animateRoute(map) {
   const length = route.getTotalLength();
 
   const move = [];
-  const turn = [];
-  let angle = 0;
   for (let i = 0; i <= SAMPLES; i++) {
     const here = route.getPointAtLength((length * i) / SAMPLES);
-    const back = route.getPointAtLength(Math.max(0, (length * i) / SAMPLES - 6));
-    const ahead = route.getPointAtLength(Math.min(length, (length * i) / SAMPLES + 6));
-    const raw = (Math.atan2((ahead.y - back.y) / TILT, ahead.x - back.x) * 180) / Math.PI;
-    angle += ((raw - angle + 540) % 360) - 180;
     // The mover is as big as the map, so percentages stay right at every screen size.
     move.push({ offset: onWalk(i / SAMPLES), transform: `translate(${(here.x / width) * 100}%, ${(here.y / height) * 100}%)` });
-    turn.push({ offset: onWalk(i / SAMPLES), transform: `rotate(${angle}deg)` });
   }
+  // Steps are timed from the real walking speed, so the feet do not slide.
+  const speed = (length * map.querySelector(".map-world").offsetWidth) / width / (LOOP * (ARRIVE - LEAVE));
+  map.style.setProperty("--step", `${Math.round(($(".walker-face").offsetHeight * STRIDE) / speed)}ms`);
+  const corner = onWalk(TURNS[1]);
   const hold = frames => [{ ...frames[0], offset: 0 }, ...frames, { ...frames.at(-1), offset: 1 }];
   const draw = [
     { offset: 0, strokeDashoffset: 1, opacity: 1, easing: "cubic-bezier(.65, 0, .35, 1)" },
@@ -68,11 +65,15 @@ function animateRoute(map) {
     ]],
     [".map-mover", hold(move)],
     [".map-mover", whileWalking],
-    [".puck-beam svg", hold(turn)],
+    // The last street runs up and to the left, so the student turns with it.
+    [".walker-face", [
+      { offset: 0, transform: "scaleX(1)" }, { offset: corner, transform: "scaleX(1)" },
+      { offset: corner + 0.006, transform: "scaleX(-1)" }, { offset: 1, transform: "scaleX(-1)" },
+    ]],
     [".trip-mins", rolling([1, 2, 3, 4, 5].map(n => n / 6), 6)],
     [".trip-icons .trip-steps", rolling(TURNS, TURNS.length + 1)],
     [".trip-names .trip-steps", rolling(TURNS, TURNS.length + 1)],
-    // The directions sit ahead of the dot at the start and behind it at the end, so they stay on screen.
+    // The directions sit ahead of the student at the start and behind it at the end, so they stay on screen.
     [".trip", hold([{ offset: LEAVE, transform: "translateX(-20%)" }, { offset: ARRIVE, transform: "translateX(-80%)" }])],
     [".is-campus > span", [
       { offset: 0, transform: "translate(-50%, 0)" }, { offset: ARRIVE, transform: "translate(-50%, 0)", easing: "ease-out" },
@@ -87,7 +88,8 @@ function animateRoute(map) {
     ]],
   ];
   map.classList.add("is-live");
-  return parts.map(([selector, frames]) => $(selector).animate(frames, { duration: LOOP, iterations: Infinity }));
+  parts.forEach(([selector, frames]) => $(selector).animate(frames, { duration: LOOP, iterations: Infinity }));
+  return map.getAnimations({ subtree: true });   // with the CSS walk cycle, so that pauses too
 }
 
 export function setupMotion() {

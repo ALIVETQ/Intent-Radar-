@@ -24,6 +24,8 @@
   --bg:   var(--cream);    /* page */
   --bg-2: var(--cream-2);  /* cards, tables, drawer body */
   --bg-3: #EFE5D3;         /* hover and pressed fills inside cards */
+  --rail: var(--cream-2);         /* the board's side panel */
+  --rail-selected: var(--cream);
 
   /* ---- Lines ---- */
   --line:        var(--sand);  /* dividers */
@@ -130,6 +132,8 @@
   --bg:   #000000;
   --bg-2: #0D0D0D;
   --bg-3: #1A1A1A;
+  --rail: #000000;
+  --rail-selected: #121212;
   --line:        #262626;
   --line-2:      #383838;
   --line-strong: #808080;  /* 4.9 on cards */

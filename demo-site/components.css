@@ -653,8 +653,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
 .link-button { padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link-button:hover { color: var(--accent-text); }
 
-.radar-link { color: var(--muted); text-decoration: none; }
-.radar-link:hover { color: var(--accent-text); }
 
 .track-banner {
   margin: 0;
@@ -786,7 +784,6 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px sol
   .room-row h3 { align-self: end; }
   .room-row .price-line { grid-column: 2; align-self: start; }
   .room-row .button { grid-column: 3; grid-row: 1 / span 2; }
-  .hello, .radar-link { display: none; }
   .account .button { padding-inline: 12px; }
   .booking-price strong { font-size: 40px; }
 }

@@ -177,7 +177,7 @@ Click any row on the board, or focus it and press Enter, to open that lead's det
 
 `demo-site/` is a made-up student-housing marketplace called StayNear, styled to match this dashboard. It is the student's side of the demo. What a student does there shows up on the board within seconds.
 
-**Run it.** Start the same local server at the repo root (`python -m http.server 8000`) and open http://localhost:8000/demo-site/. The site must be served from the repo root because it imports `../js/config.js`, `../js/db.js`, `../js/signal.js` and `../js/scoring.js`. The header has an "Open Intent Radar" link, and the board's footer links back to the site.
+**Run it.** Start the same local server at the repo root (`python -m http.server 8000`) and open http://localhost:8000/demo-site/. The site must be served from the repo root because it imports `../js/config.js`, `../js/db.js`, `../js/signal.js` and `../js/scoring.js`. The header has an "Intent Radar" link (on phones it is in the account menu), and the board's footer links back to the site.
 
 **How it connects.**
 

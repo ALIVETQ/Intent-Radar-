@@ -91,8 +91,83 @@ svg { display: block; }
 .brand svg { width: 26px; height: 26px; }
 .brand:hover { color: var(--ink); }
 
-.account { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.hello { font: 500 var(--fs-label)/1.4 var(--font-sans); letter-spacing: .01em; color: var(--muted); }
+/* Always in view: it sits in the sticky header. The footer says it in full. */
+.demo-tag {
+  margin-left: -4px;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--bg-3);
+  color: var(--muted);
+  font: 600 12px/1.3 var(--font-sans);
+}
+
+.site-nav { display: flex; align-self: stretch; gap: 28px; margin-left: 28px; }
+.site-nav a, .radar-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font: 500 15px/1 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-nav a:hover, .radar-link:hover { color: var(--ink); }
+/* The line sits on the header's own bottom edge. */
+.site-nav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
+
+.radar-link { gap: 4px; min-height: 44px; margin-left: auto; }
+.radar-link svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.account { position: relative; display: flex; align-items: center; min-height: 44px; }
+.account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px 0 5px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: 600 15px/1 var(--font-sans);
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease;
+}
+.account-button:hover, .account-button[aria-expanded="true"] { background: var(--bg-3); }
+.account-button svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.account-name { overflow: hidden; max-width: 120px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--badge-bg); color: var(--badge-ink); font-size: 14px; }
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 232px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg-2);
+  box-shadow: var(--shadow);
+}
+.account-menu[hidden] { display: none; }
+.account-who { display: grid; gap: 2px; margin: 0 0 6px; padding: 8px 10px 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.account-who b { font-weight: 600; }
+.account-who span { color: var(--muted); }
+.account-menu > a, .account-menu > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font: 500 15px/1 var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.account-menu > a:hover, .account-menu > button:hover { background: var(--bg-3); }
+.account-menu > .menu-radar { display: none; }
 
 .skip {
   position: absolute;
@@ -107,7 +182,7 @@ svg { display: block; }
 
 .skip:focus { top: 10px; }
 
-/* ---------- Demo note and footer ---------- */
+/* ---------- Footer ---------- */
 
 .site-footer { margin-top: clamp(72px, 9vw, 120px); }
 
@@ -127,14 +202,20 @@ svg { display: block; }
 .footer-cities a { color: var(--ink); }
 .footer-cities a:hover { color: var(--accent-text); }
 
-/* Always in view: it sits in the sticky header. */
-.demo-note { margin-right: auto; padding-left: 16px; border-left: 1px solid var(--line-2); color: var(--muted); font-size: var(--fs-label); white-space: nowrap; }
-
 /* ---------- Entrance animation ---------- */
 
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 
-@media (max-width: 760px) { .header-inner, .account { gap: 10px; } .demo-note { padding-left: 10px; } .demo-more { display: none; } }
+/* Narrow: the cities are on the home page and in the footer, and Intent Radar moves into the account menu. */
+@media (max-width: 940px) { .site-nav { display: none; } }
+@media (max-width: 760px) {
+  .header-inner { gap: 10px; }
+  .demo-tag { margin: 0; }
+  .account { margin-left: auto; }
+  .radar-link, .account-name { display: none; }
+  .account-button { gap: 4px; padding-right: 7px; }
+  .account-menu > .menu-radar { display: flex; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
